@@ -26,6 +26,13 @@ This covers the hosted static demo and the core library. It is a prototype revie
 - **Dependencies.** `npm audit` on 28 Nov 2026 reported 0 vulnerabilities, both production-only and in full.
 - **Floating point.** Values are compared as exact decimal strings. Ratio heuristics use floats but can only *add* review flags.
 
+## Print listener (packages/capture)
+- **Binding:** it binds to **127.0.0.1 by default**. Exposing it on a network needs an explicit `--host`, and it has **no authentication**: anyone who can reach the port can submit jobs. Use it only on a trusted, isolated segment, and only with synthetic data.
+- **Size and time:** jobs are capped at 64 KB and a 10 s idle time. Oversized, idle, empty and non-UTF-8 jobs are quarantined, not processed.
+- **Storage:** raw bytes are written before any processing, named by timestamp and SHA-256 (no client-controlled paths), with mode 0600, in a 0700 directory.
+- **Rules file:** records that fail hash verification are ignored and reported. A rules file is trusted only as far as its approvals: it carries approver names but no signatures.
+- **No AI and no network calls** on this path.
+
 ## Not covered
 - Real print streams (PCL, PostScript, code pages) and RAW port 9100 capture.
 - Multi-user deployment, authentication and tamper-evident audit logs.

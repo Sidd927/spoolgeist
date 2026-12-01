@@ -211,10 +211,41 @@ Rules we follow:
 
 ---
 
-## 10. Results after implementation
-*(updated in §11)*
+## 10. Results after implementation (1 Dec 2026, branch `redesign/product-experience`; nothing merged, pushed or deployed)
 
----
+| Item | Status | Commit | Evidence |
+|---|---|---|---|
+| G1: a template line repeated with different text goes to review, and the gate attacks it | **Done** | `44625ae` | Engine unit and property tests; gate case `LS-lineN-varied-repeat`; the seeded rules now face 48 cases and pass. The probe's second patient ID now gives `review`. |
+| Test-infrastructure fix: the app's tests used a stale compiled core | **Done** | `44625ae` | `npm test` builds core first. (CI was safe.) |
+| G2: documented ingestion normalisation | **Done** | `1fb940e` | A CRLF, padded stream is refused raw and accepted normalised; tricks inside a line still refuse; idempotence property |
+| G5: adversarial evaluation | **Done** | `361ab78` | docs/EVALUATION.md: **26,954 unsafe, 0 accepted; search-based 63.5% "succeeded"; 9,000 of 9,000 benign accepted.** CI asserts the zero. Shown not to be vacuous: disabling G1 fails 8 test files. A drift test guards the published numbers. |
+| G6: RAW/9100 print listener + rules export | **Done** | `6867725` | 10 real-TCP integration tests; the CLI verified with `nc`; a browser-exported rules file loads and verifies in the listener |
+| G7: AI repair loop | **Reserved for Kiro** (K3) | — | So that a real Kiro spec builds a real feature |
+| Clean-checkout CI emulation | **Passed** | — | Fresh worktree: `npm ci`, typecheck, 191 tests, build; `npm audit`: 0 vulnerabilities |
+| UI check of new surfaces | **Passed** | — | Evidence strip and export in the production build; no console errors |
 
-## 11. Re-evaluation after implementation
-*(appended at the end of this work session)*
+**Totals:** 191 tests pass, 1 skipped (the full evaluation runs only with `EVAL_FULL=1`). Typecheck is clean. The production build works.
+
+## 11. Re-evaluation and final self-critique
+
+**Re-scored against the official criteria** [INTERPRETATION, 1–10, before → after this session]:
+
+| Criterion | Before | After | Why |
+|---|---|---|---|
+| Potential Impact | 5 | 6 | The listener makes "it reads what legacy systems print" concrete, and normalisation removes false refusals on real streams. There is still no user evidence. |
+| Technological Implementation (= **Kiro usage**) | 3 | 3 | **Unchanged: nothing this session was done in Kiro.** This is now the decisive gap. |
+| Design | 7 | 7 | The redesign is done. The evidence strip adds proof, not polish. |
+| Innovation | 6 | 7 | The safety contract is now *measured*, against the same patterns used as a search. That is uncommon and memorable. |
+| Presentation | ? | ? | It depends on the video, which is not recorded yet. |
+
+**The most sceptical judge's remaining objections, and our honest answers:**
+1. *"Kiro barely built this."* **True today.** Only Kiro sessions can fix it (KIRO_RESUMPTION_PLAN.md). If no credits arrive, the write-up must still be honest. Expect a low Technological Implementation score and a real Stage One risk. **This is the biggest remaining risk, and it is yours to act on.**
+2. *"All data is synthetic; who needs this?"* Partly unanswerable before the deadline. The best we can do is be honest: "a hypothesis about hospital IT with print-only systems". Lead with the general safety contract, not market claims.
+3. *"0 of 26,954 is on your own generator."* True, and EVALUATION.md says so. Its value is the *contrast* on identical patterns, plus reproducibility. Don't overclaim it in the video.
+4. *"Line order isn't enforced."* True, and documented (G3). Values stay correctly attributed.
+5. *"The listener has no auth."* True; localhost by default and documented. It is a demo of the channel, not a deployment.
+
+**What changed because of this critique:**
+- The video script now gives Kiro a dedicated segment.
+- USER_ACTIONS ranks credits and Kiro sessions above everything.
+- The evaluation is presented as a contrast with stated limits, not as a guarantee.
