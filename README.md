@@ -12,6 +12,14 @@ Old hospital systems can often only *print* their results. Spoolgeist reads thos
 
 **Live demo:** https://sidd927.github.io/spoolgeist/ (static, runs entirely in your browser)
 
+## Measured, not just claimed
+On the three synthetic layouts, with their real AI-drafted and approved rules, the evaluation ran **26,954 generated attacks** (text slipped onto lines, foreign lines, removed results, garbled values, swapped units, duplicate values, a second patient-ID line, implausible values, look-alike characters):
+- **Accepted by Spoolgeist: 0.**
+- **"Succeeded" when the same patterns were applied as a search, the way most extractors apply them: 17,115 (63.5%).**
+- **Legitimate variants accepted: 9,000 of 9,000** (other values, patients and dates; CRLF and padded transport).
+
+The run is reproducible in about 10 seconds, and CI enforces the zero on every commit. Method and limits: [docs/EVALUATION.md](docs/EVALUATION.md). All data is synthetic, so this says nothing about real printouts.
+
 ## What to try (3 minutes)
 1. **Overview.** The first screen runs the same approved rule two ways on a tampered synthetic printout: a search-based extractor "succeeds" with 13.5, while Spoolgeist refuses and marks line 9. Switch between "As printed", "Two words added" and "Write your own" (try `13,5` or `1.35`).
 2. **Further down the overview, "Loosen one pattern".** The real validation gate runs in your browser on the recorded AI draft. One red cell shows the exact attack the loosened pattern lets through.

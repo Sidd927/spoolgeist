@@ -14,6 +14,7 @@ import { RuleSummary } from "../components/RuleSummary.js";
 import { Ghost, IconCheck, IconCross } from "../components/icons.js";
 import { fmtDate, shortHash } from "../components/status.js";
 import { startTour } from "./Tour.js";
+import { PUBLISHED_EVALUATION as EV } from "../eval/published.js";
 
 declare const performance: { now(): number };
 
@@ -260,6 +261,13 @@ function Payoff() {
           <li><strong>A person approves</strong><span>name bound to the hash</span></li>
           <li className="is-on"><strong>In use</strong><span>0 AI calls per printout</span></li>
         </ol>
+        <div className="evidence-strip" aria-label="Measured evaluation">
+          <p><strong>{EV.unsafeGenerated.toLocaleString("en")}</strong><span>generated attacks on {EV.layouts} layouts</span></p>
+          <p><strong>{EV.unsafeAccepted}</strong><span>accepted by Spoolgeist</span></p>
+          <p><strong>{(100 * EV.searchSucceeded / EV.unsafeGenerated).toFixed(1)}%</strong><span>reported as success by a search using the same patterns</span></p>
+          <p><strong>{(100 * EV.benignAccepted / EV.benignGenerated).toFixed(0)}%</strong><span>of {EV.benignGenerated.toLocaleString("en")} legitimate variants accepted</span></p>
+        </div>
+        <p className="ov-fine">Synthetic layouts and seeded attacks; method and limits in <a className="on-dark-link" href="https://github.com/Sidd927/spoolgeist/blob/main/docs/EVALUATION.md">EVALUATION.md</a>. Not evidence about real printouts.</p>
         <div className="row ov-ctas">
           <button className="btn btn-invert" onClick={() => startTour()}>Teach it a layout in the guided demo</button>
           <a className="btn btn-on-dark" href={href("queue")}>Open the workspace</a>

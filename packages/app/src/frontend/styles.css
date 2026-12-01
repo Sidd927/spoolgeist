@@ -549,3 +549,10 @@ dl.facts.compact { padding: 0; max-width: 420px; }
   .mg { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .tour { right: 8px; left: 8px; bottom: 8px; width: auto; max-height: 55vh; overflow-y: auto; }
 }
+
+/* measured evaluation on the payoff band */
+.evidence-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin-top: var(--s6); }
+.evidence-strip p { border-top: 1px solid var(--band-line); padding-top: var(--s3); display: flex; flex-direction: column; gap: 4px; }
+.evidence-strip strong { font: 600 32px/1 var(--sans); color: #f6f8f5; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.evidence-strip span { color: var(--band-muted); font-size: var(--t-sm); }
+@media (max-width: 720px) { .evidence-strip { grid-template-columns: 1fr 1fr; } .evidence-strip strong { font-size: 24px; } }
