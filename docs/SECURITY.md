@@ -5,7 +5,7 @@ This covers the hosted static demo and the core library. It is a prototype revie
 ## Trust boundaries
 | Input | Trust | Handling |
 |---|---|---|
-| Printout text (demo picker or pasted) | untrusted | Input limits (300 lines, 400 characters per line, 40,000 characters). RE2 linear-time matching only. Any unexplained character refuses the report. Rendered by React as text, never as HTML. |
+| Printout text (sample, pasted or edited copy) | untrusted | Input limits (300 lines, 400 characters per line, 40,000 characters). RE2 linear-time matching only. Any unexplained character refuses the report. Rendered by React as text, never as HTML. Pasted and edited printouts are kept in this browser's `localStorage` (at most 30); nothing is sent anywhere. |
 | AI model output (rule proposals) | untrusted | `parseRuleProposal`: 50 KB cap, shape checks, every pattern must compile in RE2 (no backreferences or lookarounds) and be at most 300 characters. Status or approval fields in the output are ignored. The result is a **draft** that cannot process reports. |
 | Rule drafts | untrusted until approved | Validation gate, then a typed-name approval bound to the content hash. The hash is recomputed before every run. |
 | `localStorage` state | the visitor's own | Re-hashed on load; tampered records become `invalidated`. Malformed state falls back to the seed. This is **not** an audit trail: a visitor can rewrite their own browser state. The demo says so. |

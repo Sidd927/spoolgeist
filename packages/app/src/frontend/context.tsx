@@ -1,12 +1,13 @@
 import { createContext, useContext } from "react";
 import type { AppState } from "./state.js";
+import type { Job } from "./jobs.js";
 
 export interface AppCtx {
   state: AppState;
   setState: (s: AppState) => void;
-  /** Lines carried from the process view into onboarding. */
-  onboardLines: readonly string[] | null;
-  setOnboardLines: (l: readonly string[] | null) => void;
+  /** Sample jobs followed by this browser's pasted and edited jobs (newest first). */
+  jobs: readonly Job[];
+  addJob: (j: Job) => void;
   now: () => string;
 }
 

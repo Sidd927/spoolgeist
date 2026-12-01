@@ -7,23 +7,25 @@ import { describe, it, expect } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Ctx, type AppCtx } from "../context.js";
-import { About } from "../views/About.js";
-import { Onboard } from "../views/Onboard.js";
+import { HowItWorks } from "../views/HowItWorks.js";
+import { Teach } from "../views/Teach.js";
+import { SAMPLE_JOBS, type Job } from "../jobs.js";
 import { seedState } from "../state.js";
 
 const NOW = "2026-11-28T12:00:00.000Z";
 
-/** `null` means "no printout carried over", so Onboard uses the synthetic lipid sample. */
-function renderOnboard(onboardLines: readonly string[] | null) {
-  const ctx: AppCtx = { state: seedState(), setState: () => {}, onboardLines, setOnboardLines: () => {}, now: () => NOW };
-  return renderToStaticMarkup(createElement(Ctx.Provider, { value: ctx }, createElement(Onboard)));
+/** `null` means "no printout chosen", so the teach flow uses the synthetic lipid sample. */
+function renderOnboard(lines: readonly string[] | null) {
+  const job: Job | null = lines ? { id: "j1", title: "Pasted printout 1", source: "pasted", lines, createdAt: NOW } : null;
+  const ctx: AppCtx = { state: seedState(), setState: () => {}, jobs: job ? [job, ...SAMPLE_JOBS] : SAMPLE_JOBS, addJob: () => {}, now: () => NOW };
+  return renderToStaticMarkup(createElement(Ctx.Provider, { value: ctx }, createElement(Teach, { jobId: job?.id ?? null })));
 }
 
 describe("no claim of a live AI path that does not exist", () => {
   const promise = /local server|your own api key|own key/i;
 
   it("About says the demo replays recordings and does not promise live drafting", () => {
-    const html = renderToStaticMarkup(createElement(About));
+    const html = renderToStaticMarkup(createElement(HowItWorks));
     expect(html).toMatch(/recorded/);
     expect(html).not.toMatch(promise);
   });

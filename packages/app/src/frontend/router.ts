@@ -5,19 +5,32 @@ export interface Route {
   query: URLSearchParams;
 }
 
+/** Old URLs (README, video script, judges' bookmarks) keep working. */
+function redirect(path: string[], query: URLSearchParams): string | null {
+  const [p] = path;
+  if (p === "process") return query.get("r") ? `jobs/${query.get("r")}` : "";
+  if (p === "onboard") return "layouts/new";
+  if (p === "rules") return "layouts";
+  if (p === "about") return "how-it-works";
+  return null;
+}
+
 function parse(): Route {
   const raw = window.location.hash.replace(/^#\/?/, "");
   const [p = "", q = ""] = raw.split("?");
-  return { path: p.split("/").filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(q) };
+  const route = { path: p.split("/").filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(q) };
+  const to = redirect(route.path, route.query);
+  if (to !== null) {
+    window.history.replaceState(null, "", "#/" + to);
+    return parse();
+  }
+  return route;
 }
 
 export function useRoute(): Route {
   const [route, setRoute] = useState(parse);
   useEffect(() => {
-    const on = () => {
-      setRoute(parse());
-      window.scrollTo(0, 0);
-    };
+    const on = () => setRoute(parse());
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);

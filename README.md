@@ -13,14 +13,17 @@ Old hospital systems can often only *print* their results. Spoolgeist reads thos
 **Live demo:** https://sidd927.github.io/spoolgeist/ (static, runs entirely in your browser)
 
 ## What to try (3 minutes)
-1. **Process → "CBC · a whisper on the hemoglobin line".** `HIV REACTIVE` is appended to a result line. A substring parser still reads `13.5` and succeeds. Spoolgeist refuses the report and marks the line with the ghost.
-2. **"CBC · clean".** The report is accepted. Click a value to see the exact printed characters it came from.
-3. **"Lipid profile · unknown layout" → Onboard.**
-   - A recorded real AI draft appears.
-   - The gate runs 41 mutations.
+The app opens on a **print queue** of synthetic printouts. Each one is checked live against the rules in your browser.
+1. **"CBC, text added to a result".** `HIV REACTIVE` is appended to a result line. A substring parser still reads `13.5` and succeeds. Spoolgeist refuses the report and marks the line in the printout's margin with the ghost. "What was checked" shows where verification stopped.
+2. **"CBC, patient SYN-00417".** The report is accepted. Select a result to see the exact printed characters it came from.
+3. **"Lipid profile, SYN-77120" → Teach Spoolgeist this layout.**
+   - A recorded real AI draft appears, summarised in plain language.
+   - The gate runs 41 attacks, grouped by kind.
    - You approve it with your name.
-   - **"Next patient"** is then parsed with 0 AI calls.
-4. **Rules → "Possess this rule 👻".** This loosens a pattern of the active rule. The hash changes, the approval is void, and re-running the gate catches it.
+   - The next patient's printout is then read with 0 AI calls.
+4. **Layouts → Lipid Profile → "Simulate a careless edit".** This loosens one pattern. The hash changes, the approval is void, and running the gate catches it.
+
+Older links (`#/process?r=…`, `#/onboard`, `#/rules`, `#/about`) still work and redirect to the new screens.
 
 ## How it works
 ```

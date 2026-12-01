@@ -149,7 +149,7 @@ export const DEMO_REPORTS: readonly DemoReport[] = [
   {
     id: "lipid-unknown",
     title: "Lipid profile · unknown layout",
-    blurb: "A different vendor's format. No rule exists, so nothing is extracted. Onboard it.",
+    blurb: "A different vendor's format. No rule knows it yet, so nothing is read from it.",
     layoutHint: "lipid",
     expect: "layout-mismatch",
     lines: LIPID_ONBOARD,
@@ -157,7 +157,7 @@ export const DEMO_REPORTS: readonly DemoReport[] = [
   {
     id: "lipid-repeat",
     title: "Lipid profile · next patient",
-    blurb: "After you approve the lipid rule: the next report, parsed with zero AI.",
+    blurb: "The next patient in the same lipid format. Unknown until the layout is taught; afterwards read with zero AI.",
     layoutHint: "lipid",
     expect: "accepted",
     lines: LIPID_REPEAT,

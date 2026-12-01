@@ -1,77 +1,82 @@
-import type { LineEntry, OffendingLine, ProcessingResult } from "@spoolgeist/core";
-import { GhostGlyph } from "./bits.js";
+import { useEffect, useRef } from "react";
+import type { ProcessingResult } from "@spoolgeist/core";
+import { Ghost } from "./icons.js";
+import { marginNote, quotedName } from "../verification.js";
 
 interface Props {
   lines: readonly string[];
   result?: ProcessingResult | undefined;
+  /** Show margin notes (values read, problems). Off for an unannotated sample. */
+  annotate?: boolean;
   selected?: number | null;
-  /** Character span to highlight on the selected line (provenance). */
-  span?: { start: number; end: number } | null;
-  onSelect?: (lineNumber: number) => void;
-  animate?: boolean;
+  onSelect?: ((line: number) => void) | undefined;
   label: string;
 }
 
-function describe(entry: LineEntry | undefined, offending: OffendingLine | undefined, measurement?: string): string {
-  if (!entry) return "not processed";
-  if (entry.classification === "extracted") return `result row${measurement ? ", " + measurement : ""}`;
-  if (entry.classification === "ignored") {
-    const k = entry.matchedKind;
-    return k === "header" ? "approved header" : k === "footer" ? "approved footer" : "approved static line";
-  }
-  return "UNEXPLAINED" + (offending ? `: ${offending.reason.replace(/-/g, " ")}` : "");
+function describe(r: ProcessingResult | undefined, i: number): string {
+  const e = r?.lineAccountingSummary.lineBreakdown[i];
+  if (!e) return "";
+  const note = marginNote(r, i);
+  if (e.classification === "extracted") return `read as ${note?.text ?? "a result"}`;
+  if (e.classification === "ignored") return e.matchedKind === "header" ? "approved header" : e.matchedKind === "footer" ? "approved footer" : "approved fixed text";
+  return note?.text ?? "not explained";
 }
 
-export function Printout({ lines, result, selected = null, span = null, onSelect, animate, label }: Props) {
+/** The printout on continuous-form paper, with a proof-reading margin. */
+export function Printout({ lines, result: given, annotate = true, selected = null, onSelect, label }: Props) {
+  // An unrecognised layout is not suspicious content: show it as plain paper, without ghosts.
+  const result = given?.state === "layout-mismatch" ? undefined : given;
   const breakdown = result?.lineAccountingSummary.lineBreakdown;
-  const offending = new Map((result?.offendingLines ?? []).map((o) => [o.lineNumber, o]));
-  const names = new Map((result?.extractedValues ?? []).map((v) => [v.provenance.lineNumber, v.measurementName]));
-  const absent = (result?.offendingLines ?? []).filter((o) => o.lineNumber === -1 && o.reason === "missing-measurement");
+  const selRef = useRef<HTMLLIElement>(null);
+  const sel = result?.extractedValues.find((v) => v.provenance.lineNumber === selected);
+  const absent = (result?.offendingLines ?? []).filter((o) => o.reason === "missing-measurement");
+
+  useEffect(() => {
+    selRef.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [selected]);
 
   return (
-    <div className="sheet" role="region" aria-label={label}>
-      <ol className={animate ? "sweep" : undefined}>
+    <div className="paper" role="region" aria-label={label} tabIndex={0}>
+      <ol style={{ ["--cols" as string]: String(Math.max(20, ...lines.map((l) => l.length))) }}>
         {lines.map((text, i) => {
           const entry = breakdown?.[i];
           const cls = entry?.classification ?? "";
-          const desc = describe(entry, offending.get(i), names.get(i));
+          const note = annotate ? marginNote(result, i) : null;
           const isSel = selected === i;
-          const clickable = cls === "extracted" && onSelect;
+          const selectable = cls === "extracted" && !!onSelect;
+          const review = note?.kind === "review";
           let body: React.ReactNode = text === "" ? " " : text;
-          if (isSel && span && span.start >= 0 && span.end <= text.length) {
-            body = (
-              <>
-                {text.slice(0, span.start)}
-                <mark>{text.slice(span.start, span.end)}</mark>
-                {text.slice(span.end)}
-              </>
-            );
+          if (isSel && sel && sel.provenance.startOffset >= 0) {
+            const { startOffset: a, endOffset: b } = sel.provenance;
+            body = <>{text.slice(0, a)}<mark>{text.slice(a, b)}</mark>{text.slice(b)}</>;
           }
+          const desc = describe(result, i);
           return (
-            <li
-              key={i}
-              className={`pline ${cls}${isSel ? " selected" : ""}`}
-              title={`Line ${i + 1}: ${desc}`}
-              onClick={clickable ? () => onSelect(i) : undefined}
-              onKeyDown={clickable ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onSelect(i)) : undefined}
-              tabIndex={clickable ? 0 : undefined}
-              aria-label={`Line ${i + 1}: ${desc}. ${text}`}
-            >
-              <span className="ln" aria-hidden="true">{i + 1}</span>
-              <span className="g" aria-hidden="true">
-                {cls === "unexplained" ? <GhostGlyph /> : cls ? <span className="bar" /> : null}
-              </span>
-              <span className="txt">{body}</span>
+            <li key={i} ref={isSel ? selRef : undefined} id={`line-${i + 1}`}
+              className={`pl ${cls}${isSel ? " selected" : ""}${selectable ? " selectable" : ""}${review ? " is-review" : ""}`}
+              onClick={selectable ? () => onSelect(i) : undefined}>
+              <span className="sr-only">{`Line ${i + 1}${desc ? ", " + desc : ""}: ${text.trim() || "blank"}`}</span>
+              <span className="n" aria-hidden="true">{i + 1}</span>
+              <span className="m" aria-hidden="true">{cls === "unexplained" ? <Ghost /> : cls ? <i /> : null}</span>
+              <span className="t" aria-hidden="true">{body}</span>
+              {annotate && (
+                <span className={`note${note ? " is-" + note.kind : ""}`} aria-hidden="true">{note?.text ?? ""}</span>
+              )}
             </li>
           );
         })}
-        {absent.map((o, k) => (
-          <li key={"absent" + k} className="pline absent" aria-label={`Missing line: ${o.detail}`} title={o.detail}>
-            <span className="ln" aria-hidden="true">–</span>
-            <span className="g" aria-hidden="true"><GhostGlyph /></span>
-            <span className="txt">⌀ no fully explained line for {o.detail.match(/"([^"]+)"/)?.[1] ?? "a required measurement"}</span>
-          </li>
-        ))}
+        {annotate && absent.map((o, k) => {
+          const name = quotedName(o.detail) ?? "A required result";
+          return (
+            <li key={"absent" + k} className="pl absent unexplained">
+              <span className="sr-only">{`Missing: ${name} was not found on any fully explained line`}</span>
+              <span className="n" aria-hidden="true">–</span>
+              <span className="m" aria-hidden="true"><Ghost /></span>
+              <span className="t" aria-hidden="true">no explained line for {name}</span>
+              <span className="note is-problem" aria-hidden="true">Required result not verified</span>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
@@ -79,10 +84,10 @@ export function Printout({ lines, result, selected = null, span = null, onSelect
 
 export function Legend() {
   return (
-    <div className="legend" aria-label="Gutter legend">
-      <span><i style={{ background: "var(--paper-accepted)" }} />result row (extracted)</span>
-      <span><i style={{ background: "#b9b2a5" }} />approved static line</span>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><GhostGlyph />unexplained: blocks acceptance</span>
+    <div className="legend" aria-label="Margin key">
+      <span><i style={{ background: "#1d6b45" }} />Read as a result</span>
+      <span><i style={{ background: "#c3c8c0" }} />Approved fixed text</span>
+      <span><Ghost />Not explained: blocks acceptance</span>
     </div>
   );
 }
