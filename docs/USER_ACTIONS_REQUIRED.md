@@ -8,7 +8,10 @@
 
 Items are ordered by urgency. "Blocks" says what cannot happen until the item is done.
 
-## A1. Confirm or make the Kiro credits request. TODAY, before 12:00 PM PT on 1 Dec (01:30 IST, 2 Dec)
+## A1. Kiro credits: REQUESTED (confirmed by you on 1 Dec). Next: redeem the code by Fri 4 Dec
+- **Status:** request made. Credits usually arrive within 48 business hours. When the code arrives, redeem it at app.kiro.dev and check the usage dashboard for the "kiroween" prefix. Then start A2 straight away.
+
+### Original instructions (kept for reference)
 - **Why:** the Official Rules have a Stage One pass/fail check ("reasonably applies the required tools"), say "Insufficient use of Kiro will result in disqualification", and give **20% of the score** to "How thoroughly and skillfully does the project use Kiro?". Kiro has written the spec and tasks 1–4.1; there is still **no steering and no hooks** in `/.kiro`. More Kiro work is the largest available score gain, and it needs credits.
 - **How:**
   1. Open kiroween.devpost.com/resources and select "Request your Kiro credits here".
