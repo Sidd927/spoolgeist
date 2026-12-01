@@ -78,6 +78,16 @@ describe("verification chain", () => {
   });
 });
 
+describe("template variation (G1) in the job view", () => {
+  it("names a second patient-ID line precisely", () => {
+    const clean = DEMO_REPORTS.find((x) => x.id === "cbc-clean")!.lines;
+    const lines = [...clean.slice(0, 5), "PATIENT ID : SYN-99999          COLLECTED : 2026-10-31 23:47", ...clean.slice(5)];
+    const r = process(state, makeReport(lines, "pid", NOW, "test"));
+    expect(r.state).toBe("review");
+    expect(findings(r).review[0]?.title).toBe("Line 6 repeats a fixed line with different text");
+  });
+});
+
 describe("gate groups", () => {
   it("cover every case exactly once and keep the pass count", () => {
     const sample = LAYOUT_SAMPLES.cbc;

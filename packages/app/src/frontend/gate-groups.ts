@@ -22,6 +22,7 @@ const GROUPS: { id: string; title: string; expectation: string; match: (id: stri
   { id: "removed", title: "A result line removed", expectation: "A missing required result must refuse the printout.", match: (id) => id.endsWith("-removed") },
   { id: "duplicated", title: "A result printed twice", expectation: "Two values for one result must go to a person.", match: (id) => id.endsWith("-duplicated") },
   { id: "implausible", title: "An implausible value", expectation: "A value outside the plausible range must go to a person.", match: (id) => id.endsWith("-implausible") },
+  { id: "varied", title: "A fixed line repeated with different text", expectation: "A second, different patient-ID or footer line must go to a person.", match: (id) => id.endsWith("-varied-repeat") },
   { id: "layout", title: "Other printouts", expectation: "Unrelated text and other known layouts must not be recognised as this layout.", match: (id) => id === "BL-01" || id.startsWith("BL-06") },
   { id: "size", title: "Oversized input", expectation: "A printout beyond the size limits is refused before any matching.", match: (id) => id === "BL-07" },
 ];

@@ -31,6 +31,13 @@ describe("validation gate", () => {
     expect(r.cases.length).toBeGreaterThan(25);
   });
 
+  it("attacks variable template lines with a different-text repeat (G1) and the strict rule sends it to review", () => {
+    const r = gate(cbcRule());
+    const varied = r.cases.filter((c) => c.caseId.endsWith("-varied-repeat"));
+    expect(varied.map((c) => c.caseId)).toEqual(["LS-line3-varied-repeat"]);
+    expect(varied[0]).toMatchObject({ expectedState: "review", observedState: "review", passed: true });
+  });
+
   it("is deterministic for the same input", () => {
     expect(JSON.stringify(gate(cbcRule()))).toBe(JSON.stringify(gate(cbcRule())));
   });

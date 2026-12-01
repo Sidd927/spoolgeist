@@ -69,7 +69,9 @@ export function findings(r: ProcessingResult): { primary: Finding[]; alsoUnverif
         ? `${quotedName(s.detail) ?? "A result"} is printed more than once`
         : s.suspicionKind === "out-of-range"
           ? `Line ${s.lineNumber + 1}: value outside the plausible range`
-          : `Line ${s.lineNumber + 1}: values are inconsistent`,
+          : s.suspicionKind === "template-variation"
+            ? `Line ${s.lineNumber + 1} repeats a fixed line with different text`
+            : `Line ${s.lineNumber + 1}: values are inconsistent`,
     detail: s.detail,
     reason: "suspicious",
   }));

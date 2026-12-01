@@ -152,6 +152,42 @@ describe("adversarial: nothing unexplained may pass", () => {
   });
 });
 
+describe("template lines may repeat only verbatim (G1)", () => {
+  it("routes a second, different patient-ID line to review, never acceptance", () => {
+    const lines = [...CBC_LINES];
+    lines.splice(3, 0, "PATIENT ID: SYN-99999       COLLECTED: 2026-11-02 08:14");
+    const r = run(lines);
+    expect(r.state).toBe("review");
+    expect(r.suspiciousContent?.[0]).toMatchObject({ lineNumber: 3, suspicionKind: "template-variation" });
+  });
+
+  it("accepts a template line repeated verbatim (separators appear twice in the clean printout)", () => {
+    expect(CBC_LINES.filter((l) => /^-{20,}$/.test(l)).length).toBe(2);
+    expect(run(CBC_LINES).state).toBe("accepted");
+    expect(run([...CBC_LINES.slice(0, 4), CBC_LINES[3]!, ...CBC_LINES.slice(4)]).state).toBe("accepted");
+  });
+
+  it("refusal still takes precedence over a template variation", () => {
+    const lines = [...CBC_LINES];
+    lines.splice(3, 0, "PATIENT ID: SYN-99999       COLLECTED: 2026-11-02 08:14");
+    lines[6] = lines[6] + " HIV REACTIVE";
+    expect(run(lines).state).toBe("refusal");
+  });
+
+  it("property: inserting any digit-varied copy of a variable template line never yields acceptance", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 99999 }), (n) => {
+        const id = String(n).padStart(5, "0");
+        if (id === "00417") return;
+        const lines = [...CBC_LINES];
+        lines.splice(3, 0, `PATIENT ID: SYN-${id}       COLLECTED: 2026-11-02 08:14`);
+        expect(run(lines).state).not.toBe("accepted");
+      }),
+      { numRuns: 200 },
+    );
+  });
+});
+
 describe("rule integrity guards", () => {
   it("refuses to run a rule that is not active", () => {
     for (const status of ["draft", "validated", "approved", "revoked", "invalidated"] as const) {

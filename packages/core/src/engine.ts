@@ -314,6 +314,9 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string): Pro
   const offendingLines: OffendingLine[] = [];
   const suspiciousItems: SuspiciousItem[] = [];
   const seenMeasurementLines = new Map<string, number[]>();
+  // Template (non-result) lines per classification, to detect a fixed-text
+  // pattern matching DIFFERENT text twice (e.g. a second patient-ID line).
+  const templateLines = new Map<string, { lineNumber: number; content: string }[]>();
 
   const budgetStart = performance.now();
   for (let lineNumber = 0; lineNumber < report.lines.length; lineNumber++) {
@@ -397,6 +400,9 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string): Pro
       outcomes.push({ entry: outcome });
     } else {
       const co = winner.co;
+      const seenTemplate = templateLines.get(co.classificationId) ?? [];
+      seenTemplate.push({ lineNumber, content: lineContent });
+      templateLines.set(co.classificationId, seenTemplate);
       // header / footer / ignore all count as "ignored" in accounting.
       outcomes.push({
         entry: {
@@ -485,6 +491,30 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string): Pro
           lineNumbers.map((n) => n + 1).join(", ") +
           " (1-indexed). Which value is authoritative is ambiguous and " +
           "requires human review.",
+      });
+    }
+  }
+
+  // --- Template-line variation (ambiguous -> Review) ------------------------
+  // A fixed-text pattern may repeat VERBATIM (separators, blank lines). If it
+  // matches lines that say different things — two patient IDs, two
+  // "verified by" footers — the printout is ambiguous about something the
+  // rule treats as fixed, and a person must decide. (Claude Code, 1 Dec 2026:
+  // found by probing the engine; see docs/WINNING_PLAYBOOK.md G1.)
+  for (const seen of templateLines.values()) {
+    const first = seen[0];
+    if (!first) continue;
+    for (const other of seen) {
+      if (other.content === first.content) continue;
+      suspiciousItems.push({
+        lineNumber: other.lineNumber,
+        content: other.content,
+        suspicionKind: "template-variation",
+        detail:
+          "Line " + (other.lineNumber + 1) + " matches the same fixed-text pattern as line " +
+          (first.lineNumber + 1) + " but says something different (" + JSON.stringify(other.content.trim()) +
+          " vs " + JSON.stringify(first.content.trim()) + "). Which one is authoritative is ambiguous " +
+          "and requires human review.",
       });
     }
   }

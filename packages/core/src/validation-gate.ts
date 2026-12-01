@@ -176,6 +176,25 @@ export function runValidationGate(input: GateInput): ValidationResult {
       replaceLine(sampleLines, i, line + APPENDED_TEXT), "refusal");
   });
 
+  // A template line repeated with different text (e.g. a second patient-ID
+  // line): must go to a person. Only generated where the altered copy still
+  // fits the SAME pattern; otherwise it is an unexplained line, already tested.
+  sampleLines.forEach((line, i) => {
+    const entry = clean.lineAccountingSummary.lineBreakdown[i];
+    if (entry?.classification !== "ignored" || !entry.classificationId) return;
+    const idx = Number(/\[(\d+)\]$/.exec(entry.classificationId)?.[1]);
+    const cls = rule.lineClassifications[idx];
+    const varied = varyOneDigit(line);
+    if (!cls || varied === null) return;
+    try {
+      if (runFullMatch(compileExpression(cls.lineMatchExpression), varied) === null) return;
+    } catch {
+      return;
+    }
+    add(`LS-line${i + 1}-varied-repeat`, `Line ${i + 1} repeated with different text (${describeLine(varied)})`, "P1", "layout-specific",
+      insertAfter(sampleLines, i, varied), "review");
+  });
+
   // BL-08 last: no evaluation in this run made an AI call.
   const aiCalls = results.reduce((n, r) => n + r.aiCallCount, 0);
   cases.push({
@@ -274,6 +293,13 @@ function unitSpan(ex: Extract, line: string): { start: number; end: number } | n
   } catch {
     return null;
   }
+}
+
+/** The line with its first digit changed (d -> d+1 mod 10), or null if it has no digit. */
+export function varyOneDigit(line: string): string | null {
+  const i = line.search(/[0-9]/);
+  if (i < 0) return null;
+  return line.slice(0, i) + String((Number(line[i]) + 1) % 10) + line.slice(i + 1);
 }
 
 function describeLine(line: string): string {
