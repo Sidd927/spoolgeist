@@ -5,6 +5,7 @@
  * no account, and nothing a visitor does affects anyone else.
  */
 import {
+  normalizePrintout,
   approve,
   createDraft,
   modify,
@@ -62,11 +63,9 @@ export function makeReport(lines: readonly string[], id: string, now: string, so
   return { id, submittedAt: now, content: lines.join("\n"), lines, sourceLabel };
 }
 
+/** Lines of a captured printout, after the documented ingestion normalisation (see core ingest.ts). */
 export function splitLines(text: string): string[] {
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  // A single trailing newline is a line terminator, not an extra blank line.
-  if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
-  return lines;
+  return normalizePrintout(text).lines;
 }
 
 export function process(state: AppState, report: Report): ProcessingResult {

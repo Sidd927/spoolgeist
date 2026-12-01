@@ -47,6 +47,7 @@ export function JobView({ p, onEdit }: { p: Processed; onEdit: () => void }) {
         <button className="btn btn-sm" onClick={onEdit}><IconEdit />Edit a copy</button>
       </div>
       {job.note && <p className="muted small" style={{ margin: "-8px 0 16px" }}>{job.note}</p>}
+      {job.ingestNote && <p className="muted small" style={{ margin: "-8px 0 16px" }}>Normalised on capture: {job.ingestNote} Nothing inside a line was changed.</p>}
       {parent && <p className="muted small" style={{ margin: "-8px 0 16px" }}>Edited from <a href={href("jobs/" + parent.id)}>{parent.title}</a>. The original is unchanged.</p>}
 
       <section className={`verdict is-${tone}`} aria-labelledby="verdict-h">

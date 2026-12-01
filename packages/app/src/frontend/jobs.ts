@@ -16,6 +16,8 @@ export interface Job {
   /** For edited jobs: the job it was copied from. */
   parentId?: string;
   createdAt: string;
+  /** What ingestion normalisation changed, if anything (shown with the job). */
+  ingestNote?: string;
 }
 
 /** Short queue titles; the scenario description is the job's note. */
@@ -66,9 +68,9 @@ export function saveUserJobs(storage: Pick<Storage, "setItem"> | undefined, jobs
   }
 }
 
-export function newJob(lines: readonly string[], now: string, existing: readonly Job[], parent?: Job): Job {
+export function newJob(lines: readonly string[], now: string, existing: readonly Job[], parent?: Job, ingestNote?: string | null): Job {
   const n = existing.filter((j) => j.source !== "sample").length + 1;
-  const base = { id: `job-${Date.parse(now).toString(36)}-${n}`, lines, createdAt: now };
+  const base = { id: `job-${Date.parse(now).toString(36)}-${n}`, lines, createdAt: now, ...(ingestNote ? { ingestNote } : {}) };
   return parent
     ? { ...base, source: "edited", title: `${parent.title.replace(/ \(edited.*\)$/, "")} (edited)`, parentId: parent.id }
     : { ...base, source: "pasted", title: `Pasted printout ${n}` };

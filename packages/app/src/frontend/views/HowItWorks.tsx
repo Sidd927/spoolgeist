@@ -23,6 +23,8 @@ export function HowItWorks() {
       <h2>What the engine guarantees, and tests</h2>
       <ul>
         <li>Every line must match an approved pattern from its first character to its last. A partial match does not count.</li>
+        <li>Before matching, a captured printout is normalised only in ways that cannot change what it says: Windows line endings, trailing spaces and page-eject form feeds. Each change is reported with the printout. Anything inside a line, such as a tab, a control character or a look-alike digit, is kept and refused.</li>
+        <li>A fixed line such as a patient identifier may repeat only word for word. A second, different one sends the printout to a person.</li>
         <li>An unexplained line, a value that is not a plain number, a changed unit or a missing required result refuses the whole printout.</li>
         <li>A result printed twice, or one outside its plausible range, goes to a person and is never released automatically.</li>
         <li>Values stay the exact printed text. Range checks compare decimals exactly, with no floating point.</li>

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import type { ProcessingResult } from "@spoolgeist/core";
 import { useApp } from "../context.js";
-import { makeReport, process, splitLines } from "../state.js";
+import { makeReport, process } from "../state.js";
+import { describeIngest, normalizePrintout } from "@spoolgeist/core";
 import { newJob, sameLines, type Job } from "../jobs.js";
 import { go, href } from "../router.js";
 import { ResultIcon, RESULT } from "../components/status.js";
@@ -42,10 +43,10 @@ export function Desk({ jobId }: { jobId: string | null }) {
 
   const submitEdit = () => {
     if (!editor) return;
-    const lines = splitLines(editor.text);
+    const { lines, notes } = normalizePrintout(editor.text);
     if (!editor.text.trim()) return setEditError("Paste the text of a printout first.");
     if (editor.parent && sameLines(lines, editor.parent.lines)) return setEditError("The text is unchanged. Edit it, or cancel.");
-    const j = newJob(lines, app.now(), app.jobs, editor.parent ?? undefined);
+    const j = newJob(lines, app.now(), app.jobs, editor.parent ?? undefined, describeIngest(notes));
     app.addJob(j);
     setEditor(null);
     setEditError(null);

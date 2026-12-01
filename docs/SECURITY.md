@@ -11,6 +11,8 @@ This covers the hosted static demo and the core library. It is a prototype revie
 | `localStorage` state | the visitor's own | Re-hashed on load; tampered records become `invalidated`. Malformed state falls back to the seed. This is **not** an audit trail: a visitor can rewrite their own browser state. The demo says so. |
 
 ## Threats considered
+- **Ambiguous identity (found 1 Dec by probing).** A second, *different* line that matches a fixed-text pattern, such as an injected `PATIENT ID : SYN-99999 …`, was accepted, because each line was individually explained. It now goes to review (`template-variation`), and the gate attacks every variable template line this way.
+- **Ingestion.** `normalizePrintout` changes only CRLF/CR line endings, trailing whitespace and leading form feeds, and reports each. Content inside a line is never altered, so NULs, control characters and look-alike digits are still refused.
 - **Hidden content beside a value** (the motivating attack). Every classification must match the whole line, and the gate appends text to every line of the sample. Tests: `engine.test.ts` P1/P1b, `validation-gate.test.ts`.
 - **Prompt injection through the printout.** A printout given to the AI could ask for a permissive rule. Mitigations:
   - the gate rejects catch-all and trailing-`.*` patterns, a match-everything layout and cross-layout matches;
