@@ -170,7 +170,7 @@ export function Teach({ jobId }: { jobId: string | null }) {
                     <h2>{gate.passed ? "The draft survived every attack" : "The draft failed the gate"}</h2>
                     <RuleTag status={draft.status} />
                   </div>
-                  <GateReport result={gate} compact />
+                  <GateReport result={gate} compact sample={lines} />
                   <div className="panel-pad" style={{ borderTop: "1px solid var(--line)" }}>
                     {gate.passed
                       ? <button className="btn btn-primary" onClick={() => setStep("approve")}>Continue to approval</button>

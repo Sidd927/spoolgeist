@@ -6,10 +6,11 @@ const TONE = { pass: "is-ok-fg", fail: "is-bad-fg", warn: "is-warn-fg", skip: "m
 const WORD = { pass: "passed", fail: "failed", warn: "needs a decision", skip: "not checked" } as const;
 
 /** The ordered checks the engine ran, and where it stopped. */
-export function Chain({ checks }: { checks: readonly Check[] }) {
+export function Chain({ checks, shown = Infinity }: { checks: readonly Check[]; shown?: number }) {
   return (
     <ol className="chain">
-      {checks.map((c) => {
+      {checks.map((c, i) => {
+        if (i >= shown) return <li key={c.id} className="is-pending" aria-hidden="true"><span className="ci" /><span className="cl">{c.label}</span></li>;
         const I = ICON[c.state];
         return (
           <li key={c.id} className={`is-${c.state}`}>

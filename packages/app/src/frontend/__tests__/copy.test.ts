@@ -8,6 +8,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Ctx, type AppCtx } from "../context.js";
 import { HowItWorks } from "../views/HowItWorks.js";
+import { Overview } from "../views/Overview.js";
 import { Teach } from "../views/Teach.js";
 import { SAMPLE_JOBS, type Job } from "../jobs.js";
 import { seedState } from "../state.js";
@@ -42,5 +43,25 @@ describe("no claim of a live AI path that does not exist", () => {
     expect(lipid).toMatch(/was sent once to/);
     expect(lipid).toMatch(/replayed without any network call/);
     expect(lipid).not.toMatch(/Sends the exact prompt/);
+  });
+});
+
+describe("overview: claims match what actually runs", () => {
+  const ctx: AppCtx = { state: seedState(), setState: () => {}, jobs: SAMPLE_JOBS, addJob: () => {}, now: () => NOW };
+  const html = renderToStaticMarkup(createElement(Ctx.Provider, { value: ctx }, createElement(Overview)));
+
+  it("labels the AI draft as recorded and promises no live AI", () => {
+    expect(html).toMatch(/replays that recorded response\. It makes no live AI calls/);
+    expect(html).not.toMatch(/local server|your own api key|own key/i);
+  });
+
+  it("states the synthetic, not-a-medical-device status above the fold", () => {
+    expect(html).toMatch(/Synthetic data only\. Not a medical device\./);
+  });
+
+  it("renders the tampered comparison by default: the search succeeds, Spoolgeist refuses", () => {
+    expect(html).toMatch(/Reports success: 4 values/);
+    expect(html).toMatch(/Refused: 1 line not explained/);
+    expect(html).toMatch(/Values released/);
   });
 });

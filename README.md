@@ -13,15 +13,15 @@ Old hospital systems can often only *print* their results. Spoolgeist reads thos
 **Live demo:** https://sidd927.github.io/spoolgeist/ (static, runs entirely in your browser)
 
 ## What to try (3 minutes)
-The app opens on a **print queue** of synthetic printouts. Each one is checked live against the rules in your browser.
-1. **"CBC, text added to a result".** `HIV REACTIVE` is appended to a result line. A substring parser still reads `13.5` and succeeds. Spoolgeist refuses the report and marks the line in the printout's margin with the ghost. "What was checked" shows where verification stopped.
-2. **"CBC, patient SYN-00417".** The report is accepted. Select a result to see the exact printed characters it came from.
-3. **"Lipid profile, SYN-77120" → Teach Spoolgeist this layout.**
-   - A recorded real AI draft appears, summarised in plain language.
-   - The gate runs 41 attacks, grouped by kind.
-   - You approve it with your name.
-   - The next patient's printout is then read with 0 AI calls.
-4. **Layouts → Lipid Profile → "Simulate a careless edit".** This loosens one pattern. The hash changes, the approval is void, and running the gate catches it.
+1. **Overview.** The first screen runs the same approved rule two ways on a tampered synthetic printout: a search-based extractor "succeeds" with 13.5, while Spoolgeist refuses and marks line 9. Switch between "As printed", "Two words added" and "Write your own" (try `13,5` or `1.35`).
+2. **Further down the overview, "Loosen one pattern".** The real validation gate runs in your browser on the recorded AI draft. One red cell shows the exact attack the loosened pattern lets through.
+3. **"Take the 3-minute guided demo".** Five stops through the real workspace:
+   - a refused printout;
+   - a clean one, with provenance;
+   - an unfamiliar layout;
+   - teaching it (recorded AI draft, gate, your approval);
+   - the next patient read with 0 AI calls.
+4. **Workspace.** The print queue: every synthetic printout is checked live against the rules in use. Open one to see the annotated printout, "What was checked", and a replay of the order of decisions.
 
 Older links (`#/process?r=…`, `#/onboard`, `#/rules`, `#/about`) still work and redirect to the new screens.
 

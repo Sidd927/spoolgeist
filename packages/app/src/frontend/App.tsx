@@ -9,6 +9,8 @@ import { Teach } from "./views/Teach.js";
 import { Layouts } from "./views/Layouts.js";
 import { Evidence } from "./views/Evidence.js";
 import { HowItWorks } from "./views/HowItWorks.js";
+import { Overview } from "./views/Overview.js";
+import { Tour } from "./views/Tour.js";
 
 const now = () => new Date().toISOString();
 const storage = typeof window !== "undefined" ? window.localStorage : undefined;
@@ -60,10 +62,12 @@ export function App() {
   else if (page === "layouts") view = <Layouts layoutId={route.path[1] ?? null} />;
   else if (page === "evidence") view = <Evidence runId={route.path[1] ?? ""} />;
   else if (page === "how-it-works") view = <HowItWorks />;
-  else view = <Desk jobId={page === "jobs" ? (route.path[1] ?? null) : null} />;
+  else if (page === "queue" || page === "jobs") view = <Desk jobId={page === "jobs" ? (route.path[1] ?? null) : null} />;
+  else view = <Overview />;
 
   const nav: [string, string, boolean][] = [
-    ["", "Queue", page === "" || page === "jobs"],
+    ["", "Overview", page === ""],
+    ["queue", "Workspace", page === "queue" || page === "jobs"],
     ["layouts", "Layouts", page === "layouts" || page === "evidence"],
     ["how-it-works", "How it works", page === "how-it-works"],
   ];
@@ -90,7 +94,8 @@ export function App() {
         <p><strong>Demo workspace.</strong> Synthetic printouts only. AI drafts are recorded real model responses, replayed with no live AI calls. Everything runs in your browser.</p>
       </aside>
       <main id="main" ref={mainRef} tabIndex={-1} style={{ outline: "none" }}>{view}</main>
-      {page !== "" && page !== "jobs" && (
+      <Tour />
+      {page !== "queue" && page !== "jobs" && (
         <footer className="footer">
           <span>Spoolgeist, a Kiroween 2026 prototype. Not a medical device.</span>
           <a href="https://github.com/Sidd927/spoolgeist">Source on GitHub</a>

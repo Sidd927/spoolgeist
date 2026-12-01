@@ -8,7 +8,7 @@ export interface Route {
 /** Old URLs (README, video script, judges' bookmarks) keep working. */
 function redirect(path: string[], query: URLSearchParams): string | null {
   const [p] = path;
-  if (p === "process") return query.get("r") ? `jobs/${query.get("r")}` : "";
+  if (p === "process") return query.get("r") ? `jobs/${query.get("r")}` : "queue";
   if (p === "onboard") return "layouts/new";
   if (p === "rules") return "layouts";
   if (p === "about") return "how-it-works";

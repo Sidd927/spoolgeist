@@ -2,11 +2,14 @@ import type { ValidationResult } from "@spoolgeist/core";
 import { groupCases } from "../gate-groups.js";
 import { IconCheck, IconCross } from "./icons.js";
 import { RESULT, fmtDate, shortHash } from "./status.js";
+import { MutationMatrix } from "./MutationMatrix.js";
+import { useReplay } from "../replay.js";
 
 /** Gate evidence grouped by kind of attack; failing groups open by default. */
-export function GateReport({ result, compact }: { result: ValidationResult; compact?: boolean }) {
+export function GateReport({ result, compact, sample }: { result: ValidationResult; compact?: boolean; sample?: readonly string[] | undefined }) {
   const passed = result.cases.filter((c) => c.passed).length;
   const groups = groupCases(result);
+  const { shown, replaying } = useReplay(result.cases.length, "gate-" + result.runId, { msPerStep: 28 });
   return (
     <div>
       <div className="panel-pad stack-sm">
@@ -15,7 +18,14 @@ export function GateReport({ result, compact }: { result: ValidationResult; comp
           {!compact && <span className="hash">run {result.runId}, {fmtDate(result.ranAt)}, rule sha256 {shortHash(result.ruleContentHash)}</span>}
         </p>
         <div className="meter" role="img" aria-label={`${passed} of ${result.cases.length} passed`}><span style={{ width: `${(100 * passed) / result.cases.length}%` }} /></div>
+        {sample && (
+          <div style={{ marginTop: 16 }}>
+            <MutationMatrix result={result} sample={sample} shown={shown} />
+            <p className="small muted" style={{ marginTop: 8 }}>{replaying ? "Showing each case in the order it ran…" : "Select a cell to see the exact change the gate made."}</p>
+          </div>
+        )}
       </div>
+      {sample && <h3 className="panel-pad" style={{ fontSize: "var(--t-sm)", paddingBottom: 0 }}>Cases by kind of attack</h3>}
       <ul className="attack-groups">
         {groups.map((g) => {
           const ok = g.passed === g.cases.length;

@@ -108,3 +108,28 @@ The dark "night shift" theme maps the same roles.
 **Known gaps:**
 - Review items cannot be resolved in the UI. The screen says so instead of offering a fake action.
 - Printout lines are selectable with the mouse; keyboard users select results from the table, which highlights the same line.
+
+## 5. Second pass (1 Dec 2026): story, demonstration, motion
+
+**Critique of the first pass:**
+- It explained the product in sentences, and the evidence was a few clicks away.
+- Nothing ever happened on screen.
+- A judge landing in the queue did not see the problem, or why the approach differs, before having to choose a printout.
+
+**Changes:**
+- **Overview (`/`).** A hero on a dark "spool room" band with the printout as a print inset, framed as in a magazine (following Resend's "print inset" and Linear's "product as protagonist"; see DESIGN_RESEARCH.md). In the **duel**, the same approved rule is applied two ways, live, with the visitor's own edits. Then:
+  - **Chapter 1:** line accounting and provenance, interactive.
+  - **Chapter 2:** the recorded AI draft, in plain language.
+  - **Chapter 3:** the real gate as a **mutation matrix** that reveals as it scrolls into view, with "Loosen one pattern" to watch it catch a weakened rule.
+  - **Chapter 4:** approval and zero AI.
+- **Guided demo.** Five stops through the real workspace, in a dismissible panel (a bottom sheet on phones). It navigates and explains; it never simulates.
+- **Replay of decisions.** The job view stages the engine's existing per-line decisions and then the checks in order, labelled "Checked in X ms. Replaying the order of decisions…". It plays once per printout per session, with Skip and Replay. Reduced-motion users get the result immediately.
+- **Mutation matrix** in the teach flow's gate step and on gate evidence. Every cell is a real case, and selecting it shows the exact line the gate changed.
+
+**QA findings fixed this pass:**
+- the overview jumped 304 px on load (scroll-into-view on a decorative selection);
+- the gate replay finished before the visitor scrolled to it;
+- the duel's review verdict gave no reason;
+- the comparison text called a silently dropped result "harmless";
+- the overview's run time was measured outside its cached computation;
+- on phones, the nav wrapped and the tampered words were off-screen.

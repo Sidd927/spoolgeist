@@ -8,6 +8,7 @@ import { Chain } from "../components/Chain.js";
 import { IconBack, IconEdit, Ghost } from "../components/icons.js";
 import { shortLayoutName } from "../rule-edits.js";
 import type { Processed } from "./Desk.js";
+import { useReplay } from "../replay.js";
 
 const SOURCE: Record<string, string> = { sample: "Synthetic sample", pasted: "Pasted in this browser", edited: "Edited copy" };
 
@@ -22,6 +23,12 @@ export function JobView({ p, onEdit }: { p: Processed; onEdit: () => void }) {
   const f = findings(r);
   const gate = rule?.validationRunId ? state.validations[rule.validationRunId] : undefined;
   const parent = job.parentId ? jobs.find((j) => j.id === job.parentId) : undefined;
+  const chainChecks = checks(r, rule);
+  // Stage the display of decisions the engine has already made: lines first, then the checks.
+  const steps = job.lines.length + chainChecks.length;
+  const { shown, replaying, replay, skip } = useReplay(steps, `job-${job.id}-${r.ruleContentHash ?? "none"}-${r.state}`, { msPerStep: 55 });
+  const linesShown = Math.min(shown, job.lines.length);
+  const checksShown = Math.max(0, shown - job.lines.length);
 
   const showLine = (line: number | null) => {
     if (line === null) return;
@@ -31,7 +38,7 @@ export function JobView({ p, onEdit }: { p: Processed; onEdit: () => void }) {
 
   return (
     <article aria-labelledby="job-title">
-      <a className="btn btn-quiet btn-sm backlink" href={href("")}><IconBack />Print queue</a>
+      <a className="btn btn-quiet btn-sm backlink" href={href("queue")}><IconBack />Print queue</a>
       <div className="job-top">
         <div className="job-title">
           <h1 id="job-title">{job.title}</h1>
@@ -59,8 +66,12 @@ export function JobView({ p, onEdit }: { p: Processed; onEdit: () => void }) {
         <section aria-label="Printout">
           <div className="paper-tools">
             <Legend />
+            <div className="row replay-ctl">
+              <span className="small muted" aria-live="polite">{replaying ? `Checked in ${ms < 1 ? "under 1 ms" : ms.toFixed(1) + " ms"}. Replaying the order of decisions…` : `Checked in ${ms < 1 ? "under 1 ms" : ms.toFixed(1) + " ms"} in this browser.`}</span>
+              {replaying ? <button className="btn btn-quiet btn-sm" onClick={skip}>Skip</button> : <button className="btn btn-quiet btn-sm" onClick={replay}>Replay the check</button>}
+            </div>
           </div>
-          <Printout lines={job.lines} result={r} selected={selected} onSelect={setSelected} label={`Printout: ${job.title}`} />
+          <Printout lines={job.lines} result={r} selected={replaying ? null : selected} onSelect={setSelected} label={`Printout: ${job.title}`} reveal={r.state === "layout-mismatch" ? Infinity : linesShown} />
         </section>
 
         <div className="job-side">
@@ -136,7 +147,7 @@ export function JobView({ p, onEdit }: { p: Processed; onEdit: () => void }) {
 
           <section className="panel" aria-labelledby="checks-h">
             <div className="panel-head"><h2 id="checks-h">What was checked</h2><span className="small muted">in order</span></div>
-            <Chain checks={checks(r, rule)} />
+            <Chain checks={chainChecks} shown={checksShown} />
           </section>
 
           <section className="panel" aria-labelledby="basis-h">

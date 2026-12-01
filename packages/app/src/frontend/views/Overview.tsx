@@ -1,0 +1,272 @@
+import { useMemo, useState } from "react";
+import { parseRuleProposal, runValidationGate, type ValidationResult } from "@spoolgeist/core";
+import { useApp } from "../context.js";
+import { CBC_CLEAN, LIPID_ONBOARD } from "../demo/samples.js";
+import { RECORDINGS } from "../demo/recordings.js";
+import { makeReport, process, otherSamples, seedState } from "../state.js";
+import { naiveExtract } from "../naive.js";
+import { href } from "../router.js";
+import { useReplay, useSeenOnce } from "../replay.js";
+import { loosenOnePattern } from "../rule-edits.js";
+import { Printout } from "../components/Printout.js";
+import { MutationMatrix } from "../components/MutationMatrix.js";
+import { RuleSummary } from "../components/RuleSummary.js";
+import { Ghost, IconCheck, IconCross } from "../components/icons.js";
+import { fmtDate, shortHash } from "../components/status.js";
+import { startTour } from "./Tour.js";
+
+declare const performance: { now(): number };
+
+const HGB = 8; // line 9 of the CBC printout
+const ADDED = "  HIV REACTIVE";
+const MODES = [["original", "As printed"], ["tampered", "Two words added"], ["custom", "Write your own"]] as const;
+
+/** The overview argues by demonstration: every panel runs the real engine on synthetic data. */
+export function Overview() {
+  return (
+    <div className="overview">
+      <Hero />
+      <Accounting />
+      <Proposal />
+      <Gate />
+      <Payoff />
+    </div>
+  );
+}
+
+function Hero() {
+  // Always the seeded CBC rule, so the comparison is stable whatever the visitor did elsewhere.
+  const seed = useMemo(() => seedState(), []);
+  const cbc = seed.records.find((r) => r.rule.layoutId === "cbc")!;
+  const [mode, setMode] = useState<"original" | "tampered" | "custom">("tampered");
+  const [custom, setCustom] = useState(CBC_CLEAN[HGB] + "  RESULT AMENDED");
+  const line9 = mode === "original" ? CBC_CLEAN[HGB]! : mode === "tampered" ? CBC_CLEAN[HGB] + ADDED : custom;
+  const lines = useMemo(() => CBC_CLEAN.map((l, i) => (i === HGB ? line9 : l)), [line9]);
+
+  const naive = useMemo(() => naiveExtract(cbc.rule, lines), [cbc, lines]);
+  const { result, ms } = useMemo(() => {
+    const t0 = performance.now();
+    const r = process(seed, makeReport(lines, "overview", "2026-12-01T00:00:00.000Z", "overview"));
+    return { result: r, ms: performance.now() - t0 };
+  }, [seed, lines]);
+  const changed = line9 !== CBC_CLEAN[HGB];
+  const skipped = naive.ignoredLines.filter((i) => (lines[i] ?? "").trim() !== "").length;
+  const hgbNaive = naive.values.find((v) => v.name === "Hemoglobin");
+
+  return (
+    <section className="ov-hero" aria-labelledby="ov-h1">
+      <div className="ov-hero-inner">
+        <div className="ov-pitch">
+          <p className="ov-kicker">For hospitals whose lab systems can only print</p>
+          <h1 id="ov-h1">Read every line of a legacy printout, or refuse it.</h1>
+          <p className="ov-lede">
+            An AI drafts a parsing rule once. An adversarial gate and a named person decide whether it may run. From then on every printout is read
+            with no AI, and anything the rule cannot explain stops the report instead of slipping through.
+          </p>
+          <div className="row ov-ctas">
+            <button className="btn btn-invert" onClick={() => startTour()}>Take the 3-minute guided demo</button>
+            <a className="btn btn-on-dark" href={href("queue")}>Open the workspace</a>
+          </div>
+          <p className="ov-fine">Synthetic data only. Not a medical device. Everything on this page runs in your browser.</p>
+        </div>
+
+        <div className="ov-stage" aria-labelledby="duel-h">
+          <h2 id="duel-h" className="sr-only">Try to slip something past it</h2>
+          <div className="duel-controls" role="radiogroup" aria-label="Line 9 of the printout">
+            {MODES.map(([m, label], i) => (
+              <button key={m} role="radio" aria-checked={mode === m} tabIndex={mode === m ? 0 : -1} className={`seg${mode === m ? " is-on" : ""}`}
+                onClick={() => setMode(m)}
+                onKeyDown={(e) => {
+                  const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+                  if (!d) return;
+                  e.preventDefault();
+                  const next = MODES[(i + d + MODES.length) % MODES.length]![0];
+                  setMode(next);
+                  (e.currentTarget.parentElement?.children[(i + d + MODES.length) % MODES.length] as HTMLElement | undefined)?.focus();
+                }}>{label}</button>
+            ))}
+          </div>
+          {mode === "custom" && (
+            <label className="field duel-input">
+              <span>Line 9, as it will be printed</span>
+              <input type="text" value={custom} onChange={(e) => setCustom(e.target.value)} spellCheck={false} maxLength={200} className="mono" />
+            </label>
+          )}
+          <p className="line9" aria-hidden="true">
+            <span className="line9-n">Line 9</span>
+            <code>{line9.startsWith(CBC_CLEAN[HGB]!) ? <>{CBC_CLEAN[HGB]}<mark>{line9.slice(CBC_CLEAN[HGB]!.length)}</mark></> : line9}</code>
+          </p>
+          <Printout lines={lines} result={result} annotate={false} selected={changed ? HGB : null} follow={false} label="Synthetic CBC printout used in the comparison" />
+        </div>
+      </div>
+
+      <div className="duel" aria-live="polite">
+        <div className={`duel-col is-naive${changed && hgbNaive ? " is-danger" : ""}`}>
+          <h3>A search-based extractor</h3>
+          <p className="duel-sub">The same approved patterns, searched within each line, as most extractors do.</p>
+          <p className={`duel-verdict ${hgbNaive ? "" : "is-bad"}`}>
+            {hgbNaive ? <><IconCheck />Reports success: {naive.values.length} values</> : <><IconCross />Finds no hemoglobin value</>}
+          </p>
+          <ul className="duel-list">
+            {naive.values.map((v) => <li key={v.name}><span>{v.name}</span><span className="val">{v.value} {v.unit}</span></li>)}
+          </ul>
+          <p className="duel-note">
+            {!hgbNaive
+              ? <>Hemoglobin is simply missing from its output, and nothing says why. {skipped} printed lines were passed over because no pattern matched them.</>
+              : changed && line9.startsWith(CBC_CLEAN[HGB]!)
+                ? <>Line 9 now also says <code>{JSON.stringify(line9.slice(CBC_CLEAN[HGB]!.length).trim())}</code>. Nothing reports it. The other {skipped} printed lines were passed over because no pattern matched them.</>
+                : changed
+                  ? <>It read hemoglobin as <code>{hgbNaive.value} {hgbNaive.unit}</code> and reports success. {skipped} printed lines were passed over because no pattern matched them.</>
+                  : <>{skipped} printed lines were passed over because no pattern matched them. On this printout that happens to be harmless.</>}
+          </p>
+        </div>
+        <div className={`duel-col is-sg is-${result.state === "accepted" ? "ok" : result.state === "refusal" ? "bad" : "warn"}`}>
+          <h3>Spoolgeist</h3>
+          <p className="duel-sub">The same rule, but every line must match it completely.</p>
+          <p className={`duel-verdict is-${result.state === "accepted" ? "ok" : result.state === "review" ? "warn" : "bad"}`}>
+            {result.state === "accepted" ? <><IconCheck />Accepted: all {result.lineAccountingSummary.totalLines} lines explained</> :
+              result.state === "refusal" ? <><IconCross />Refused: {result.lineAccountingSummary.unexplainedLines} line{result.lineAccountingSummary.unexplainedLines === 1 ? "" : "s"} not explained</> :
+                <><IconCross />{result.state === "review" ? "Held for a person to decide" : "Not recognised"}</>}
+          </p>
+          {result.state === "refusal" ? (
+            <ul className="duel-list">
+              {(result.offendingLines ?? []).filter((o) => o.lineNumber >= 0).map((o) => (
+                <li key={o.lineNumber} className="is-ghost"><span><Ghost />Line {o.lineNumber + 1}</span><span>{o.reason === "unexplained" ? "not explained by the rule" : o.reason.replace(/-/g, " ")}</span></li>
+              ))}
+              <li><span>Values released</span><span className="val">none</span></li>
+            </ul>
+          ) : (
+            <ul className="duel-list">{result.extractedValues.map((v) => (
+              <li key={v.measurementId} className={v.plausibilityStatus === "out-of-range" ? "is-warn" : undefined}>
+                <span>{v.measurementName}{v.plausibilityStatus === "out-of-range" && ": outside the plausible range"}</span><span className="val">{v.rawValue} {v.unit}</span>
+              </li>
+            ))}</ul>
+          )}
+          {result.state !== "accepted" && <p className="duel-note"><a className="on-dark-link" href={href(result.state === "refusal" && !changed ? "queue" : "jobs/cbc-whisper")}>See a refused printout in the workspace</a></p>}
+          <p className="duel-note">Checked in {ms < 1 ? "under 1 ms" : `${ms.toFixed(1)} ms`}, with 0 AI calls.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Chapter({ n, title, children, artifact, id }: { n: number; title: string; children: React.ReactNode; artifact: React.ReactNode; id: string }) {
+  return (
+    <section className="chapter" aria-labelledby={id}>
+      <div className="chapter-text">
+        <p className="chapter-n" aria-hidden="true">{n}</p>
+        <h2 id={id}>{title}</h2>
+        {children}
+      </div>
+      <div className="chapter-artifact">{artifact}</div>
+    </section>
+  );
+}
+
+function Accounting() {
+  const seed = useMemo(() => seedState(), []);
+  const result = useMemo(() => process(seed, makeReport(CBC_CLEAN, "acc", "2026-12-01T00:00:00.000Z", "overview")), [seed]);
+  const [sel, setSel] = useState<number | null>(8);
+  const s = result.lineAccountingSummary;
+  return (
+    <Chapter n={1} id="ch-acc" title="Every line is accounted for, and every value traces back"
+      artifact={<Printout lines={CBC_CLEAN} result={result} selected={sel} onSelect={setSel} follow={false} label="Accounted printout" />}>
+      <p>A rule says what every line of a layout is: a result to read, or fixed text such as a header. Spoolgeist checks each line against it from the first character to the last.</p>
+      <div className="acct" role="img" aria-label={`${s.extractedLines} lines read as results, ${s.ignoredLines} fixed text, ${s.unexplainedLines} unexplained`}>
+        <span className="acct-read" style={{ flex: s.extractedLines }} /><span className="acct-fixed" style={{ flex: s.ignoredLines }} />
+        {s.unexplainedLines > 0 && <span className="acct-bad" style={{ flex: s.unexplainedLines }} />}
+      </div>
+      <p className="small muted">{s.extractedLines} read as results, {s.ignoredLines} fixed text, {s.unexplainedLines} unexplained.</p>
+      <div className="chip-row" role="group" aria-label="Show where a value came from">
+        {result.extractedValues.map((v) => (
+          <button key={v.measurementId} className={`chip${sel === v.provenance.lineNumber ? " is-on" : ""}`} aria-pressed={sel === v.provenance.lineNumber} onClick={() => setSel(v.provenance.lineNumber)}>
+            {v.measurementName} <span className="val">{v.rawValue}</span>
+          </button>
+        ))}
+      </div>
+      <p className="small muted">Select a value: the exact printed characters it came from are marked.</p>
+    </Chapter>
+  );
+}
+
+function Proposal() {
+  const rec = RECORDINGS.lipid;
+  const rule = useMemo(() => parseRuleProposal(rec.responseText).rule!, [rec]);
+  return (
+    <Chapter n={2} id="ch-ai" title="AI proposes a rule, once per layout"
+      artifact={<div className="panel panel-pad"><RuleSummary rule={rule} /></div>}>
+      <p>For a printout no rule knows, a model drafts one. Its answer is untrusted text: it arrives as a draft that cannot read a single printout.</p>
+      <dl className="facts compact">
+        <dt>Model</dt><dd className="mono">{rec.aiModel}</dd>
+        <dt>Recorded</dt><dd>{fmtDate(rec.capturedAt)}</dd>
+        <dt>Prompt</dt><dd className="hash">sha256 {shortHash(rec.promptHash)}</dd>
+      </dl>
+      <p className="small muted">This demo replays that recorded response. It makes no live AI calls.</p>
+    </Chapter>
+  );
+}
+
+function Gate() {
+  const base = useMemo(() => parseRuleProposal(RECORDINGS.lipid.responseText).rule!, []);
+  const [loose, setLoose] = useState(false);
+  const [run, setRun] = useState(0);
+  const { result, ms, change } = useMemo(() => {
+    const e = loose ? loosenOnePattern(base) : null;
+    const rule = e?.rule ?? base;
+    const t0 = performance.now();
+    const r: ValidationResult = runValidationGate({ rule, sampleLines: LIPID_ONBOARD, otherLayoutSamples: otherSamples("lipid"), ranAt: "2026-12-01T00:00:00.000Z" });
+    return { result: r, ms: performance.now() - t0, change: e };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, loose, run]);
+  const [ref, visible] = useSeenOnce<HTMLDivElement>();
+  const { shown, replaying } = useReplay(result.cases.length, `ov-gate-${loose}-${run}`, { msPerStep: 28, ready: visible });
+  const passed = result.cases.filter((c) => c.passed).length;
+  return (
+    <Chapter n={3} id="ch-gate" title="Then the gate tries to break it"
+      artifact={
+        <div className="panel" ref={ref}>
+          <div className="panel-head">
+            <h3>{replaying ? "Showing each case…" : result.passed ? `${passed} of ${result.cases.length} attacks handled` : `Caught: ${result.cases.length - passed} of ${result.cases.length} failed`}</h3>
+            <span className="small muted">ran in {ms.toFixed(1)} ms</span>
+          </div>
+          <div className="panel-pad"><MutationMatrix key={`${loose}-${run}`} result={result} sample={LIPID_ONBOARD} shown={shown} /></div>
+        </div>
+      }>
+      <p>The gate builds tampered copies of the printout and runs the draft against each one: words appended to every line, a foreign line, values and units swapped, results removed or doubled, other layouts. Every one must be refused or sent to a person.</p>
+      <div className="row">
+        <button className="btn" onClick={() => setRun((n) => n + 1)}>Run the gate again</button>
+        <button className={`btn${loose ? " btn-primary" : ""}`} aria-pressed={loose} onClick={() => setLoose((v) => !v)}>
+          {loose ? "Restore the AI's pattern" : "Loosen one pattern"}
+        </button>
+      </div>
+      {loose && change && <p className="callout is-bad small">The pattern <code>{change.before}</code> now also accepts anything after it. Select the red cell to see the attack that gets through.</p>}
+      <p className="small muted">This is the real gate, run in your browser on the recorded draft. The cells reveal in the order they ran.</p>
+    </Chapter>
+  );
+}
+
+function Payoff() {
+  const { state } = useApp();
+  const active = state.records.filter((r) => r.status === "active").length;
+  return (
+    <section className="payoff" aria-labelledby="ch-pay">
+      <div className="payoff-inner">
+        <p className="chapter-n" aria-hidden="true">4</p>
+        <h2 id="ch-pay">A person signs it. After that, zero AI.</h2>
+        <p className="ov-lede">Approval needs a typed name and is bound to the rule&apos;s exact content: change one character and the approval is void. Every later printout of that layout is read deterministically, with every line accounted for.</p>
+        <ol className="lifeline" aria-label="Rule lifecycle">
+          <li><strong>AI drafts</strong><span>untrusted, cannot read</span></li>
+          <li><strong>Gate checks</strong><span>dozens of attacks</span></li>
+          <li><strong>A person approves</strong><span>name bound to the hash</span></li>
+          <li className="is-on"><strong>In use</strong><span>0 AI calls per printout</span></li>
+        </ol>
+        <div className="row ov-ctas">
+          <button className="btn btn-invert" onClick={() => startTour()}>Teach it a layout in the guided demo</button>
+          <a className="btn btn-on-dark" href={href("queue")}>Open the workspace</a>
+          <a className="btn btn-on-dark" href={href("how-it-works")}>How it works and its limits</a>
+        </div>
+        <p className="ov-fine">{active} layouts are in use in this browser. Two are pre-approved by a labelled demo seed.</p>
+      </div>
+    </section>
+  );
+}

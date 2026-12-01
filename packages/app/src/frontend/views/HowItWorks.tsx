@@ -49,7 +49,7 @@ export function HowItWorks() {
 
       <h2>How it was built</h2>
       <p>The specification (requirements, design, task plan) and the first implementation tasks were produced with <strong>Kiro</strong>, and they are kept in <code>/.kiro</code>. When the Kiro credits ran out, development continued with <strong>Claude Code</strong>. Claude Code&apos;s commits say so in their messages; Kiro&apos;s task commits match the execution history Kiro wrote to <code>/.kiro</code>. <code>PRIOR_WORK.md</code> has the full development log.</p>
-      <p><a href={href("")}>Back to the print queue</a></p>
+      <p><a href={href("queue")}>Open the workspace</a></p>
     </div>
   );
 }

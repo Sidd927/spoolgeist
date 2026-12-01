@@ -3,6 +3,7 @@ import { href } from "../router.js";
 import { GateReport } from "../components/GateReport.js";
 import { IconBack } from "../components/icons.js";
 import { shortLayoutName } from "../rule-edits.js";
+import { LAYOUT_SAMPLES } from "../demo/samples.js";
 
 export function Evidence({ runId }: { runId: string }) {
   const app = useApp();
@@ -21,7 +22,7 @@ export function Evidence({ runId }: { runId: string }) {
               <p className="muted measure">Everything the validation gate tried against this exact rule content, and what happened.</p>
             </div>
           </div>
-          <div className="panel"><GateReport result={v} /></div>
+          <div className="panel"><GateReport result={v} sample={rec ? LAYOUT_SAMPLES[rec.rule.layoutId as keyof typeof LAYOUT_SAMPLES]?.lines : undefined} /></div>
         </>
       )}
     </div>

@@ -11,6 +11,10 @@ interface Props {
   selected?: number | null;
   onSelect?: ((line: number) => void) | undefined;
   label: string;
+  /** Lines at or beyond this index are drawn unmarked: used to replay decisions that already exist. */
+  reveal?: number;
+  /** Scroll the selected line into view when it changes (off on the overview, where selection is decorative). */
+  follow?: boolean;
 }
 
 function describe(r: ProcessingResult | undefined, i: number): string {
@@ -23,7 +27,7 @@ function describe(r: ProcessingResult | undefined, i: number): string {
 }
 
 /** The printout on continuous-form paper, with a proof-reading margin. */
-export function Printout({ lines, result: given, annotate = true, selected = null, onSelect, label }: Props) {
+export function Printout({ lines, result: given, annotate = true, selected = null, onSelect, label, reveal = Infinity, follow = true }: Props) {
   // An unrecognised layout is not suspicious content: show it as plain paper, without ghosts.
   const result = given?.state === "layout-mismatch" ? undefined : given;
   const breakdown = result?.lineAccountingSummary.lineBreakdown;
@@ -32,6 +36,7 @@ export function Printout({ lines, result: given, annotate = true, selected = nul
   const absent = (result?.offendingLines ?? []).filter((o) => o.reason === "missing-measurement");
 
   useEffect(() => {
+    if (!follow) return;
     selRef.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [selected]);
 
@@ -39,9 +44,10 @@ export function Printout({ lines, result: given, annotate = true, selected = nul
     <div className="paper" role="region" aria-label={label} tabIndex={0}>
       <ol style={{ ["--cols" as string]: String(Math.max(20, ...lines.map((l) => l.length))) }}>
         {lines.map((text, i) => {
-          const entry = breakdown?.[i];
+          const pending = i >= reveal;
+          const entry = pending ? undefined : breakdown?.[i];
           const cls = entry?.classification ?? "";
-          const note = annotate ? marginNote(result, i) : null;
+          const note = annotate && !pending ? marginNote(result, i) : null;
           const isSel = selected === i;
           const selectable = cls === "extracted" && !!onSelect;
           const review = note?.kind === "review";
@@ -53,7 +59,7 @@ export function Printout({ lines, result: given, annotate = true, selected = nul
           const desc = describe(result, i);
           return (
             <li key={i} ref={isSel ? selRef : undefined} id={`line-${i + 1}`}
-              className={`pl ${cls}${isSel ? " selected" : ""}${selectable ? " selectable" : ""}${review ? " is-review" : ""}`}
+              className={`pl ${cls}${i === reveal ? " scan" : ""}${isSel ? " selected" : ""}${selectable ? " selectable" : ""}${review ? " is-review" : ""}`}
               onClick={selectable ? () => onSelect(i) : undefined}>
               <span className="sr-only">{`Line ${i + 1}${desc ? ", " + desc : ""}: ${text.trim() || "blank"}`}</span>
               <span className="n" aria-hidden="true">{i + 1}</span>
@@ -65,7 +71,7 @@ export function Printout({ lines, result: given, annotate = true, selected = nul
             </li>
           );
         })}
-        {annotate && absent.map((o, k) => {
+        {annotate && reveal >= lines.length && absent.map((o, k) => {
           const name = quotedName(o.detail) ?? "A required result";
           return (
             <li key={"absent" + k} className="pl absent unexplained">
