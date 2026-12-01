@@ -1,0 +1,15 @@
+================================================================
+HOLLOWMERE COUNTY HOSPITAL          LABSYS/370  RPT LAB-CBC-01
+HEMATOLOGY - COMPLETE BLOOD COUNT        ** SYNTHETIC DATA **
+================================================================
+PATIENT ID : SYN-00417          COLLECTED : 2026-10-31 23:47
+WARD       : 4 EAST             PRINTED   : 2026-11-01 00:12
+----------------------------------------------------------------
+TEST                    RESULT   UNITS       REFERENCE
+HEMOGLOBIN (HGB)           135   g/L         12.0 - 17.5
+WBC COUNT                  7.2   10^3/uL      4.0 - 11.0
+PLATELETS (PLT)            245   10^3/uL      150 - 450
+HEMATOCRIT (HCT)          41.0   %           36.0 - 52.0
+----------------------------------------------------------------
+VERIFIED BY: TECH 07                         PAGE 1 OF 1
+*** END OF REPORT ***

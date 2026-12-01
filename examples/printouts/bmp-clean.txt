@@ -1,0 +1,15 @@
+================================================================
+HOLLOWMERE COUNTY HOSPITAL          LABSYS/370  RPT LAB-BMP-02
+CHEMISTRY - BASIC METABOLIC PANEL        ** SYNTHETIC DATA **
+================================================================
+PATIENT ID : SYN-00932          COLLECTED : 2026-10-30 06:05
+WARD       : ICU 2              PRINTED   : 2026-10-30 07:40
+----------------------------------------------------------------
+TEST                    RESULT   UNITS       REFERENCE
+SODIUM (NA)                139   mmol/L       135 - 145
+POTASSIUM (K)              4.1   mmol/L       3.5 - 5.1
+GLUCOSE (GLU)               92   mg/dL         70 - 99
+CREATININE (CREAT)        0.94   mg/dL       0.60 - 1.30
+----------------------------------------------------------------
+VERIFIED BY: TECH 03                         PAGE 1 OF 1
+*** END OF REPORT ***

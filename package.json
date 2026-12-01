@@ -3,14 +3,17 @@
   "private": true,
   "workspaces": [
     "packages/core",
-    "packages/app"
+    "packages/app",
+    "packages/capture"
   ],
   "type": "module",
   "scripts": {
-    "build": "tsc -b packages/core && npm run build --workspace=packages/app",
-    "test": "tsc -b packages/core && vitest run --passWithNoTests",
+    "build": "tsc -b packages/core packages/capture && npm run build --workspace=packages/app",
+    "test": "tsc -b packages/core packages/capture && vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "typecheck": "tsc -b packages/core && npm run typecheck -w packages/app"
+    "typecheck": "tsc -b packages/core packages/capture && npm run typecheck -w packages/app",
+    "capture": "tsc -b packages/core packages/capture && node packages/capture/dist/cli.js --rules examples/demo-rules.json",
+    "evaluate": "tsc -b packages/core && EVAL_FULL=1 vitest run packages/app/src/frontend/__tests__/evaluation.test.ts"
   },
   "devDependencies": {
     "typescript": "^5.8.0",

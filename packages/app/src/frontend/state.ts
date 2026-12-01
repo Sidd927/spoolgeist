@@ -127,6 +127,16 @@ export function verifyAll(state: AppState, now: string): AppState {
   return { ...state, records: state.records.map((r) => verifyIntegrity(r, now)) };
 }
 
+/** Active approved rules, in the file format the print listener (packages/capture) loads. */
+export function exportRules(state: AppState, exportedAt: string) {
+  return {
+    format: "spoolgeist-rules/v1",
+    exportedAt,
+    note: "Approved rules exported from a Spoolgeist demo workspace. Synthetic data only. Each record is re-verified against its SHA-256 on load.",
+    records: state.records.filter((r) => r.status === "active"),
+  };
+}
+
 // ---------------- persistence (browser only) ----------------
 const KEY = "spoolgeist.state.v1";
 

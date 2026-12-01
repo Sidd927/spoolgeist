@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { RuleRecord, RuleStatus } from "@spoolgeist/core";
 import { useApp } from "../context.js";
 import { LAYOUT_SAMPLES } from "../demo/samples.js";
-import { approveRecord, modifyRecord, revokeRecord, runGate, seedState } from "../state.js";
+import { approveRecord, exportRules, modifyRecord, revokeRecord, runGate, seedState } from "../state.js";
 import { href } from "../router.js";
 import { RULE, RuleTag, fmtDate, shortHash } from "../components/status.js";
 import { RuleSummary } from "../components/RuleSummary.js";
@@ -93,6 +93,15 @@ export function Layouts({ layoutId }: { layoutId: string | null }) {
           </nav>
           <div className="row" style={{ marginTop: 16 }}>
             <a className="btn" href={href("layouts/new")}><IconPlus />Teach a new layout</a>
+            <button className="btn btn-sm" onClick={() => {
+              const blob = new Blob([JSON.stringify(exportRules(app.state, app.now()), null, 2) + "\n"], { type: "application/json" });
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = "spoolgeist-rules.json";
+              a.click();
+              URL.revokeObjectURL(a.href);
+              setNote("Exported the rules in use to spoolgeist-rules.json, for the local print listener (see the README). Each rule is re-verified against its hash when loaded.");
+            }}>Export rules for the print listener</button>
             <button className="btn btn-quiet btn-sm" onClick={() => setPending({ kind: "reset" })}>Reset demo</button>
           </div>
         </div>

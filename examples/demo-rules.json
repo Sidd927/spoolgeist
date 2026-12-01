@@ -1,0 +1,303 @@
+{
+  "format": "spoolgeist-rules/v1",
+  "exportedAt": "2026-11-28T00:00:00.000Z",
+  "note": "Approved rules exported from a Spoolgeist demo workspace. Synthetic data only. Each record is re-verified against its SHA-256 on load.",
+  "records": [
+    {
+      "rule": {
+        "ruleId": "rule-cbc-v1",
+        "layoutId": "cbc",
+        "layoutName": "Complete Blood Count (LABSYS/370 LAB-CBC-01)",
+        "layoutVersion": 1,
+        "layoutMatchExpression": "RPT LAB-CBC-01",
+        "lineClassifications": [
+          {
+            "kind": "header",
+            "lineMatchExpression": "={64}"
+          },
+          {
+            "kind": "header",
+            "lineMatchExpression": "HOLLOWMERE COUNTY HOSPITAL +LABSYS/370 +RPT LAB-CBC-01"
+          },
+          {
+            "kind": "header",
+            "lineMatchExpression": "HEMATOLOGY - COMPLETE BLOOD COUNT +\\*\\* SYNTHETIC DATA \\*\\*"
+          },
+          {
+            "kind": "header",
+            "lineMatchExpression": "PATIENT ID : SYN-[0-9]{5} +COLLECTED : [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}"
+          },
+          {
+            "kind": "header",
+            "lineMatchExpression": "WARD +: [0-9]+ [A-Z]+ +PRINTED +: [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}"
+          },
+          {
+            "kind": "header",
+            "lineMatchExpression": "-{64}"
+          },
+          {
+            "kind": "header",
+            "lineMatchExpression": "TEST +RESULT +UNITS +REFERENCE"
+          },
+          {
+            "kind": "extract",
+            "measurementId": "hgb",
+            "measurementName": "Hemoglobin",
+            "lineMatchExpression": "HEMOGLOBIN \\(HGB\\) +(?P<value>[0-9]+\\.[0-9]+|[0-9]+) +(?P<unit>g/dL) +[0-9.]+ - [0-9.]+",
+            "expectedUnit": "g/dL",
+            "required": true,
+            "plausibleRange": {
+              "min": 3,
+              "max": 25
+            }
+          },
+          {
+            "kind": "extract",
+            "measurementId": "wbc",
+            "measurementName": "WBC Count",
+            "lineMatchExpression": "WBC COUNT +(?P<value>[0-9]+\\.[0-9]+|[0-9]+) +(?P<unit>10\\^3/uL) +[0-9.]+ - [0-9.]+",
+            "expectedUnit": "10^3/uL",
+            "required": true,
+            "plausibleRange": {
+              "min": 0.1,
+              "max": 100
+            }
+          },
+          {
+            "kind": "extract",
+            "measurementId": "plt",
+            "measurementName": "Platelets",
+            "lineMatchExpression": "PLATELETS \\(PLT\\) +(?P<value>[0-9]+\\.[0-9]+|[0-9]+) +(?P<unit>10\\^3/uL) +[0-9.]+ - [0-9.]+",
+            "expectedUnit": "10^3/uL",
+            "required": true,
+            "plausibleRange": {
+              "min": 5,
+              "max": 1500
+            }
+          },
+          {
+            "kind": "extract",
+            "measurementId": "hct",
+            "measurementName": "Hematocrit",
+            "lineMatchExpression": "HEMATOCRIT \\(HCT\\) +(?P<value>[0-9]+\\.[0-9]+|[0-9]+) +(?P<unit>%) +[0-9.]+ - [0-9.]+",
+            "expectedUnit": "%",
+            "required": true,
+            "plausibleRange": {
+              "min": 5,
+              "max": 70
+            }
+          },
+          {
+            "kind": "footer",
+            "lineMatchExpression": "VERIFIED BY: TECH [0-9]{2} +PAGE [0-9]+ OF [0-9]+"
+          },
+          {
+            "kind": "footer",
+            "lineMatchExpression": "\\*\\*\\* END OF REPORT \\*\\*\\*"
+          },
+          {
+            "kind": "ignore",
+            "reason": "Blank line",
+            "lineMatchExpression": ""
+          }
+        ],
+        "plausibilityChecks": [],
+        "metadata": {
+          "createdAt": "2026-11-28T00:00:00.000Z",
+          "draftedBy": "ai"
+        }
+      },
+      "proposalSource": {
+        "kind": "recorded-ai",
+        "model": "claude-sonnet-5-5",
+        "recordedAt": "2026-11-28T07:48:30.914Z",
+        "promptHash": "9f0939f564f0f949589b430f81cbd57c14d96f924ee2d4892db86477211ea390"
+      },
+      "contentHash": "c7b29772ae7c4ef7787ca1381eea46f4ed66b045c82002097323df76a5b20703",
+      "status": "active",
+      "history": [
+        {
+          "eventId": "created-1",
+          "eventType": "created",
+          "timestamp": "2026-11-28T00:00:00.000Z",
+          "detail": "Draft created from recorded-ai proposal"
+        },
+        {
+          "eventId": "validation-passed-2",
+          "eventType": "validation-passed",
+          "timestamp": "2026-11-28T00:00:00.000Z",
+          "detail": "All 48 gate cases passed (run run-be4ce7837c63)"
+        },
+        {
+          "eventId": "approved-3",
+          "eventType": "approved",
+          "timestamp": "2026-11-28T00:00:00.000Z",
+          "detail": "Approved by Demo seed (pre-approved so the hosted demo starts with two layouts)"
+        },
+        {
+          "eventId": "activated-4",
+          "eventType": "activated",
+          "timestamp": "2026-11-28T00:00:00.000Z",
+          "detail": "Activated in the same step as approval"
+        }
+      ],
+      "validationRunId": "run-be4ce7837c63",
+      "approvalRecord": {
+        "approvedAt": "2026-11-28T00:00:00.000Z",
+        "approvedBy": "Demo seed (pre-approved so the hosted demo starts with two layouts)",
+        "ruleContentHash": "c7b29772ae7c4ef7787ca1381eea46f4ed66b045c82002097323df76a5b20703",
+        "validationRunId": "run-be4ce7837c63",
+        "scopeStatement": "Synthetic Complete Blood Count (LABSYS/370 LAB-CBC-01) reports only. Demo seed."
+      }
+    },
+    {
+      "rule": {
+        "ruleId": "rule-bmp-v1",
+        "layoutId": "bmp",
+        "layoutName": "Basic Metabolic Panel (LABSYS/370 LAB-BMP-02)",
+        "layoutVersion": 1,
+        "layoutMatchExpression": "RPT LAB-BMP-02",
+        "lineClassifications": [
+          {
+            "kind": "header",
+            "lineMatchExpression": "={64}"
+          },
+          {
+            "kind": "header",
+            "lineMatchExpression": "HOLLOWMERE COUNTY HOSPITAL +LABSYS/370 +RPT LAB-BMP-02"
+          },
+          {
+            "kind": "header",
+            "lineMatchExpression": "CHEMISTRY - BASIC METABOLIC PANEL +\\*\\* SYNTHETIC DATA \\*\\*"
+          },
+          {
+            "kind": "ignore",
+            "reason": "Patient identifier and collection timestamp",
+            "lineMatchExpression": "PATIENT ID : SYN-[0-9]{5} +COLLECTED : [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}"
+          },
+          {
+            "kind": "ignore",
+            "reason": "Ward and print timestamp",
+            "lineMatchExpression": "WARD +: [A-Z]+ [0-9]+ +PRINTED +: [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}"
+          },
+          {
+            "kind": "header",
+            "lineMatchExpression": "-{64}"
+          },
+          {
+            "kind": "header",
+            "lineMatchExpression": "TEST +RESULT +UNITS +REFERENCE"
+          },
+          {
+            "kind": "extract",
+            "measurementId": "sodium",
+            "measurementName": "Sodium",
+            "lineMatchExpression": "SODIUM \\(NA\\) +(?P<value>[0-9]+(?:\\.[0-9]+)?) +(?P<unit>mmol/L) +[0-9]+(?:\\.[0-9]+)? - [0-9]+(?:\\.[0-9]+)?",
+            "expectedUnit": "mmol/L",
+            "required": true,
+            "plausibleRange": {
+              "min": 100,
+              "max": 180
+            }
+          },
+          {
+            "kind": "extract",
+            "measurementId": "potassium",
+            "measurementName": "Potassium",
+            "lineMatchExpression": "POTASSIUM \\(K\\) +(?P<value>[0-9]+(?:\\.[0-9]+)?) +(?P<unit>mmol/L) +[0-9]+(?:\\.[0-9]+)? - [0-9]+(?:\\.[0-9]+)?",
+            "expectedUnit": "mmol/L",
+            "required": true,
+            "plausibleRange": {
+              "min": 1.5,
+              "max": 9
+            }
+          },
+          {
+            "kind": "extract",
+            "measurementId": "glucose",
+            "measurementName": "Glucose",
+            "lineMatchExpression": "GLUCOSE \\(GLU\\) +(?P<value>[0-9]+(?:\\.[0-9]+)?) +(?P<unit>mg/dL) +[0-9]+(?:\\.[0-9]+)? - [0-9]+(?:\\.[0-9]+)?",
+            "expectedUnit": "mg/dL",
+            "required": true,
+            "plausibleRange": {
+              "min": 20,
+              "max": 1000
+            }
+          },
+          {
+            "kind": "extract",
+            "measurementId": "creatinine",
+            "measurementName": "Creatinine",
+            "lineMatchExpression": "CREATININE \\(CREAT\\) +(?P<value>[0-9]+(?:\\.[0-9]+)?) +(?P<unit>mg/dL) +[0-9]+(?:\\.[0-9]+)? - [0-9]+(?:\\.[0-9]+)?",
+            "expectedUnit": "mg/dL",
+            "required": true,
+            "plausibleRange": {
+              "min": 0.1,
+              "max": 20
+            }
+          },
+          {
+            "kind": "footer",
+            "lineMatchExpression": "VERIFIED BY: TECH [0-9]{2} +PAGE [0-9]+ OF [0-9]+"
+          },
+          {
+            "kind": "footer",
+            "lineMatchExpression": "\\*\\*\\* END OF REPORT \\*\\*\\*"
+          },
+          {
+            "kind": "ignore",
+            "reason": "Blank line",
+            "lineMatchExpression": " *"
+          }
+        ],
+        "plausibilityChecks": [],
+        "metadata": {
+          "createdAt": "2026-11-28T00:00:00.000Z",
+          "draftedBy": "ai"
+        }
+      },
+      "proposalSource": {
+        "kind": "recorded-ai",
+        "model": "claude-sonnet-5-5",
+        "recordedAt": "2026-11-28T07:48:30.914Z",
+        "promptHash": "96d5cd5cdb7fd0955a3839837bb688b62832d1f40f89e8bae5d864deea44bc0c"
+      },
+      "contentHash": "cc53b826696aa394fc9023fc748497b4b57f0d10716a1fe62a1e901f555d4546",
+      "status": "active",
+      "history": [
+        {
+          "eventId": "created-1",
+          "eventType": "created",
+          "timestamp": "2026-11-28T00:00:00.000Z",
+          "detail": "Draft created from recorded-ai proposal"
+        },
+        {
+          "eventId": "validation-passed-2",
+          "eventType": "validation-passed",
+          "timestamp": "2026-11-28T00:00:00.000Z",
+          "detail": "All 48 gate cases passed (run run-1bff1f5d42ff)"
+        },
+        {
+          "eventId": "approved-3",
+          "eventType": "approved",
+          "timestamp": "2026-11-28T00:00:00.000Z",
+          "detail": "Approved by Demo seed (pre-approved so the hosted demo starts with two layouts)"
+        },
+        {
+          "eventId": "activated-4",
+          "eventType": "activated",
+          "timestamp": "2026-11-28T00:00:00.000Z",
+          "detail": "Activated in the same step as approval"
+        }
+      ],
+      "validationRunId": "run-1bff1f5d42ff",
+      "approvalRecord": {
+        "approvedAt": "2026-11-28T00:00:00.000Z",
+        "approvedBy": "Demo seed (pre-approved so the hosted demo starts with two layouts)",
+        "ruleContentHash": "cc53b826696aa394fc9023fc748497b4b57f0d10716a1fe62a1e901f555d4546",
+        "validationRunId": "run-1bff1f5d42ff",
+        "scopeStatement": "Synthetic Basic Metabolic Panel (LABSYS/370 LAB-BMP-02) reports only. Demo seed."
+      }
+    }
+  ]
+}

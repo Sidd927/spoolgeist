@@ -31,6 +31,34 @@ The run is reproducible in about 10 seconds, and CI enforces the zero on every c
    - the next patient read with 0 AI calls.
 4. **Workspace.** The print queue: every synthetic printout is checked live against the rules in use. Open one to see the annotated printout, "What was checked", and a replay of the order of decisions.
 
+## Print to it: the printer port, resurrected
+Legacy systems print to network printers over RAW/AppSocket, TCP port 9100. Spoolgeist's capture listener speaks that protocol locally:
+- It keeps each job's raw bytes under their SHA-256.
+- It decodes strictly, with no encoding guessing.
+- It normalises only line endings and padding, and reports what it changed.
+- It checks each job with the approved rules. It never calls an AI.
+
+```bash
+npm ci && npm run capture
+```
+```bash
+nc 127.0.0.1 9100 < examples/printouts/cbc-whisper.txt
+```
+```
+job 1  882 bytes  sha256 8cf2f1a20953
+  layout: Complete Blood Count (LABSYS/370 LAB-CBC-01), rule v1
+  REFUSED: 1 of 15 lines not explained; nothing released
+    line 9: unexplained  "HEMOGLOBIN (HGB)          13.5   g/dL        12.0 - 17.5  HIV REACTIVE"
+    not verified: Hemoglobin (missing-measurement)
+  AI calls: 0
+```
+
+**Notes:**
+- **Printing from a real app:** you can add a printer of type "AppSocket/HP JetDirect" at `127.0.0.1:9100` with a generic text-only driver.
+- **Rules:** `examples/demo-rules.json` holds the app's two seeded rules. Use **Layouts → Export rules for the print listener** to include rules you approved yourself, then pass `--rules spoolgeist-rules.json`.
+- **Quarantine:** oversized, idle-timed-out and non-UTF-8 jobs are quarantined, never half-processed.
+- **Limits:** RAW has no acknowledgement, so "received" means the sender closed normally. Printer languages (PCL/PostScript escape codes) are refused, not interpreted.
+
 Older links (`#/process?r=…`, `#/onboard`, `#/rules`, `#/about`) still work and redirect to the new screens.
 
 ## How it works
