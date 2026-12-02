@@ -338,7 +338,7 @@ export async function runRepair(options: RepairOptions, deps: RepairDeps): Promi
   // --- 3. results ----------------------------------------------------------
   const summaryParts: string[] = [repairSummary(session)];
   if (session.status === "gate-passed" && passedRule) {
-    summaryParts.push(renderRuleChange(summarizeRuleChange(failedRecord.rule, passedRule)));
+    summaryParts.push(renderRuleChange(summarizeRuleChange(failedRecord.rule, passedRule, sample.lines)));
     summaryParts.push(
       `${NEXT_STEP_HEADER} the proposed draft (content hash ${finalRecord.contentHash.slice(0, 12)}) is a validated draft. ` +
         "A named human must review the changes above and approve this exact rule version before it can be used. " +

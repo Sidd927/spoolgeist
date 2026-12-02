@@ -301,7 +301,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 12.3, 12.4, 12.5_
     - Dependencies: 14.1
 
-- [ ] 15. Final checkpoint: fresh-build verification and self-critique
+- [-] 15. Final checkpoint: fresh-build verification and self-critique
   - From a clean state run `npm run release-check` (typecheck, full tests, build, `npm audit --audit-level=high`) and `npm run evaluate`; adversarial evaluation must still report 0 accepted unsafe variants and all benign accepted. Record the actual test count in `docs/EXECUTION_TRACKER.md`.
   - Confirm `git diff --stat <base> -- packages/core/src/engine.ts packages/core/src/validation-gate.ts packages/core/src/rule-lifecycle.ts packages/core/src/rule-proposal.ts packages/core/src/onboarding-prompt.ts` is empty and no existing recording or `demo-rules.json` changed.
   - Self-critique checklist, answered in the final report:

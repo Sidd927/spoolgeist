@@ -15,6 +15,7 @@
  */
 import type { ExtractionRule, LineClassification, PlausibilityCheck } from "./types.js";
 import { canonicalJson } from "./rule-hash.js";
+import { compileExpression, runFullMatch, type CompiledExpression } from "./expression-runner.js";
 
 export const CHANGE_FOOTER =
   "The gate is necessary, not sufficient; no warning here does not mean the change is safe.";
@@ -29,7 +30,8 @@ export type RuleChangeWarningCode =
   | "required-relaxed"
   | "extract-replaced"
   | "extract-removed"
-  | "plausibility-check-removed";
+  | "plausibility-check-removed"
+  | "value-pattern-broadened";
 
 export interface RuleChangeWarning {
   readonly code: RuleChangeWarningCode;
@@ -201,9 +203,68 @@ function classificationWarnings(index: number, b: LineClassification | undefined
   return w;
 }
 
+// ---- differential value probe ----------------------------------------------
+
+/**
+ * Fixed, ordered, ASCII-only (plus one Arabic-Indic digit) probe tokens. The
+ * order is part of the output contract; do not reorder.
+ */
+export const VALUE_PROBE_TOKENS: readonly string[] = [
+  "1.2.3", "..", ".", "1.", ".5", "+1", "-1", "1e5", "0x1F", "1,5", "1 2", "NaN", "Infinity", "\u0663",
+];
+
+function tryCompile(pattern: string): CompiledExpression | null {
+  try {
+    return compileExpression(pattern);
+  } catch {
+    return null;
+  }
+}
+
+function fullMatch(expr: CompiledExpression, line: string) {
+  try {
+    return runFullMatch(expr, line);
+  } catch {
+    return undefined; // treated as "unknown": caller skips
+  }
+}
+
+/**
+ * For one extract entry whose pattern changed: substitute each probe token for
+ * the `value` span of the first sample line the OLD pattern fully matches, and
+ * return the tokens the NEW pattern accepts but the OLD pattern rejects.
+ * Returns [] on any compile/match problem. Never throws.
+ */
+function newlyAcceptedValueTokens(beforePattern: string, afterPattern: string, sampleLines: readonly string[]): string[] {
+  const b = tryCompile(beforePattern);
+  const a = tryCompile(afterPattern);
+  if (!b || !a) return [];
+  for (const line of sampleLines) {
+    const m = fullMatch(b, line);
+    if (m === undefined) return [];
+    if (m === null) continue;
+    const span = m.groupOffsets["value"];
+    if (!span || span.start < 0 || span.end < span.start) return [];
+    const out: string[] = [];
+    for (const token of VALUE_PROBE_TOKENS) {
+      const probe = line.slice(0, span.start) + token + line.slice(span.end);
+      const mb = fullMatch(b, probe);
+      const ma = fullMatch(a, probe);
+      if (mb === undefined || ma === undefined) return [];
+      if (ma !== null && mb === null) out.push(token);
+    }
+    return out;
+  }
+  return [];
+}
+
 // ---- main ------------------------------------------------------------------
 
-export function summarizeRuleChange(before: ExtractionRule, after: ExtractionRule): RuleChangeSummary {
+export function summarizeRuleChange(
+  before: ExtractionRule,
+  after: ExtractionRule,
+  sampleLines?: readonly string[],
+): RuleChangeSummary {
   const warnings: RuleChangeWarning[] = [];
 
   const layoutChanged = before.layoutMatchExpression !== after.layoutMatchExpression;
@@ -232,6 +293,16 @@ export function summarizeRuleChange(before: ExtractionRule, after: ExtractionRul
       classifications.push({ index: i, change: "removed", beforeKind: b.kind, afterKind: null, fields: allFields(b, "before") });
     }
     warnings.push(...classificationWarnings(i, b, a));
+    if (sampleLines && b && a && b.kind === "extract" && a.kind === "extract" && b.lineMatchExpression !== a.lineMatchExpression) {
+      const tokens = newlyAcceptedValueTokens(b.lineMatchExpression, a.lineMatchExpression, sampleLines);
+      if (tokens.length > 0) {
+        warnings.push({
+          code: "value-pattern-broadened",
+          index: i,
+          message: `classification ${i}: the new pattern now accepts value text the old pattern rejected: ${tokens.map((t) => JSON.stringify(t)).join(", ")}. Confirm this broadening is intended; the engine's own value parsing is a separate check.`,
+        });
+      }
+    }
   }
 
   const plausibilityChecks: PlausibilityChange[] = [];

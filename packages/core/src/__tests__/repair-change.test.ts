@@ -4,9 +4,9 @@
  */
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
-import { summarizeRuleChange, renderRuleChange, CHANGE_FOOTER, countCatchAlls } from "../repair-change.js";
+import { summarizeRuleChange, renderRuleChange, CHANGE_FOOTER, countCatchAlls, VALUE_PROBE_TOKENS } from "../repair-change.js";
 import type { ExtractionRule, LineClassification } from "../types.js";
-import { cbcRule } from "./fixtures.js";
+import { cbcRule, CBC_LINES } from "./fixtures.js";
 
 function deepFreeze<T>(o: T): T {
   if (o && typeof o === "object" && !Object.isFrozen(o)) {
@@ -192,5 +192,75 @@ describe("properties (N4)", () => {
       expect(s.warnings).toEqual([]);
       expect(renderRuleChange(s)).toContain("No pattern changes");
     }), { numRuns: 200 });
+  });
+});
+
+// ---- differential value probe ----------------------------------------------
+const STRICT = "[0-9]+\\.[0-9]+|[0-9]+";
+const LOOSE = "[0-9.]+";
+const withValue = (v: string) => edit((r) => { cls(r, 5).lineMatchExpression = `HGB +(?P<value>${v}) +(?P<unit>\\S+) +12\\.0-17\\.5`; });
+const probeWarnings = (s: ReturnType<typeof summarizeRuleChange>) => s.warnings.filter((w) => w.code === "value-pattern-broadened");
+
+describe("differential value probe", () => {
+  it("(a) broadening to [0-9.]+ warns and lists 1.2.3 and ..", () => {
+    const s = summarizeRuleChange(withValue(STRICT), withValue(LOOSE), CBC_LINES);
+    const w = probeWarnings(s);
+    expect(w).toHaveLength(1);
+    expect(w[0]!.index).toBe(5);
+    expect(w[0]!.message).toContain('"1.2.3"');
+    expect(w[0]!.message).toContain('".."');
+    expect(w[0]!.message).toContain("Confirm this broadening is intended");
+    expect(renderRuleChange(s)).toContain(w[0]!.message);
+  });
+  it("(b) narrowing warns nothing", () => {
+    expect(probeWarnings(summarizeRuleChange(withValue(LOOSE), withValue(STRICT), CBC_LINES))).toEqual([]);
+  });
+  it("(c) identical rules and non-value edits give no probe warning", () => {
+    const r = withValue(STRICT);
+    expect(probeWarnings(summarizeRuleChange(r, structuredClone(r), CBC_LINES))).toEqual([]);
+    const unitOnly = edit((x) => { cls(x, 5).lineMatchExpression = `HGB +(?P<value>${STRICT}) +(?P<unit>g/dL) +12\\.0-17\\.5`; });
+    expect(probeWarnings(summarizeRuleChange(r, unitOnly, CBC_LINES))).toEqual([]);
+  });
+  it("(d) missing value group, no matching sample line, invalid pattern: no throw, no probe warning", () => {
+    const noGroup = edit((x) => { cls(x, 5).lineMatchExpression = "HGB +(?P<v>[0-9.]+) +(?P<unit>\\S+) +12\\.0-17\\.5"; });
+    expect(probeWarnings(summarizeRuleChange(noGroup, withValue(LOOSE), CBC_LINES))).toEqual([]);
+    expect(probeWarnings(summarizeRuleChange(withValue(STRICT), withValue(LOOSE), ["nothing matches here"]))).toEqual([]);
+    expect(probeWarnings(summarizeRuleChange(withValue(STRICT), withValue(LOOSE), []))).toEqual([]);
+    const bad = edit((x) => { cls(x, 5).lineMatchExpression = "HGB (?P<value>(\\d+)\\1)"; });
+    expect(() => summarizeRuleChange(withValue(STRICT), bad, CBC_LINES)).not.toThrow();
+    expect(probeWarnings(summarizeRuleChange(withValue(STRICT), bad, CBC_LINES))).toEqual([]);
+    expect(() => summarizeRuleChange(bad, withValue(LOOSE), CBC_LINES)).not.toThrow();
+    expect(probeWarnings(summarizeRuleChange(bad, withValue(LOOSE), CBC_LINES))).toEqual([]);
+  });
+  it("(e) deterministic and non-mutating with the third parameter (property)", () => {
+    const val = fc.constantFrom(STRICT, LOOSE, "[0-9]+", "\\S+", "[0-9.,]+", "\\d+(?:\\.\\d+)?");
+    fc.assert(fc.property(val, val, (v1, v2) => {
+      const b = deepFreeze(withValue(v1));
+      const a = deepFreeze(withValue(v2));
+      const lines = deepFreeze([...CBC_LINES]);
+      const s1 = summarizeRuleChange(b, a, lines);
+      const s2 = summarizeRuleChange(structuredClone(b), structuredClone(a), [...CBC_LINES]);
+      expect(JSON.stringify(s1)).toBe(JSON.stringify(s2));
+      expect(renderRuleChange(s1)).toBe(renderRuleChange(s2));
+      expect(renderRuleChange(s1).endsWith(CHANGE_FOOTER)).toBe(true);
+    }), { numRuns: 60 });
+  });
+  it("(f) omitted third parameter: no probe warning and output equals an empty-sample call", () => {
+    const b = withValue(STRICT);
+    const a = withValue(LOOSE);
+    const none = summarizeRuleChange(b, a);
+    expect(probeWarnings(none)).toEqual([]);
+    expect(JSON.stringify(none)).toBe(JSON.stringify(summarizeRuleChange(b, a, [])));
+    expect(renderRuleChange(none)).not.toContain("broadening");
+  });
+  it("(g) the render never says safe/trusted/verified outside the footer", () => {
+    const text = renderRuleChange(summarizeRuleChange(withValue(STRICT), withValue(LOOSE), CBC_LINES));
+    expect(text.endsWith(CHANGE_FOOTER)).toBe(true);
+    const body = text.slice(0, text.length - CHANGE_FOOTER.length);
+    expect(body).not.toMatch(/\b(safe|safely|trusted|verified|approved)\b/i);
+  });
+  it("probe tokens are fixed and ordered", () => {
+    expect(VALUE_PROBE_TOKENS).toHaveLength(14);
+    expect(VALUE_PROBE_TOKENS.slice(0, 3)).toEqual(["1.2.3", "..", "."]);
   });
 });
