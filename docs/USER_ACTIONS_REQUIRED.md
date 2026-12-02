@@ -1,12 +1,20 @@
 # Actions only you can take
 
-**Maintained by:** Claude Code. **Last updated:** 1 Dec 2026, 12:05 IST (30 Nov, 22:35 PT).
+**Last updated:** 2 Dec 2026 (Kiro session). Branch `redesign/product-experience`; nothing is pushed, merged or deployed.
 
 **Deadline:** submissions close **Fri 4 Dec 2026, 2:00 PM PT** (Sat 5 Dec, 03:30 IST). There are no extensions.
 
 **Sources:** kiroween.devpost.com (Overview, Rules and Resources tabs), read on 1 Dec 2026.
 
 Items are ordered by urgency. "Blocks" says what cannot happen until the item is done.
+
+## Priority order now (exact steps)
+1. **Hook evidence in the IDE (about 10 minutes).** Open `packages/core/src/index.ts` in Kiro, add a blank line, save, wait 15 seconds, run `node scripts/hooks/evidence.mjs`. A `core-safety` row with `via=hook-stdin` is the proof; `via=direct` means it did not fire. Undo the edit. Then the other two checks in [KIRO_HOOKS.md](KIRO_HOOKS.md). Keep a screenshot. **Until you see `via=hook-stdin`, write nothing that says the hooks fire in the IDE.**
+2. **Try the approval experience yourself (5 minutes).** In a terminal: `npm run review:demo` (shows the review, approves nothing). To approve, run `node scripts/review-repair.ts` as shown in [AI_REPAIR_LOOP.md](AI_REPAIR_LOOP.md), typing your own name; output goes to a new file, never the input.
+3. **Approve merge and deploy** of `redesign/product-experience` (A3). Say "merge and deploy" only after the review. Judging access must hold through 29 Jan 2027 (A7).
+4. **Record the video** (A4), under 3 minutes, showing only what you observed.
+5. **Publish the blog and the social post** (A6), after editing; both drafts are now free of placeholders but are in my wording.
+6. **Submit on Devpost** (A5) by Fri 4 Dec 2026, 2:00 PM PT, with the Video field filled (it still holds a `⟦FILL⟧`). Re-read the Official Rules yourself: I could confirm the dates and the "started on or after 30 Oct" eligibility (this repo's first commit is 22 Nov), but the rules page refused my fetch, so I could not re-read the remaining requirements and bonus conditions.
 
 ## A1. Kiro credits: REDEEMED (2 Dec, confirmed by you). Nothing further needed
 - **Status:** request made. Credits usually arrive within 48 business hours. When the code arrives, redeem it at app.kiro.dev and check the usage dashboard for the "kiroween" prefix. Then start A2 straight away.

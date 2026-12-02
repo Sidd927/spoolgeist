@@ -43,6 +43,13 @@ A passing repair prints a change summary against the failed draft, with warnings
 - **The model changed more than the broken line.** It also rewrote four value patterns from `[0-9]+\.[0-9]+|[0-9]+` to the looser `[0-9.]+`, tightened one plausible range, and reworded a reason. The change summary of that run printed no warning for the broadening, which is why the differential probe was added; replaying the same live response now warns on all four patterns.
 - **Held-out check** (`repair-live-heldout.test.ts`): that exact rule, approved only in an in-memory test state, was run through the project's adversarial corpus (CBC, 1,000 per class, same generator and seed rule as [EVALUATION.md](EVALUATION.md)): **8,977 unsafe variants, 0 accepted** (the same patterns used as a search "succeeded" on 6,018); **3,000 of 3,000 benign accepted**.
 
+## Review and approve a repaired draft (CLI)
+```bash
+npm run review:demo        # review only: shows the diff and warnings, approves nothing
+node scripts/review-repair.ts <repair-recording.json> --rules <rules.json> --out <new-rules.json>
+```
+The second form needs an interactive terminal. It asks you to type the warning count, your full name and the first 12 characters of the content hash, then writes `<new-rules.json>` and `<new-rules.json>.audit.json`. `--out` must differ from `--rules`; the input is never overwritten. No flag can supply the answers.
+
 ## Limits, stated plainly
 - One layout (CBC), one seed, **one live run**. The held-out result is evidence under one generator, not a proof.
 - The gate is necessary, not sufficient. A repaired rule can pass it while being broader than needed, as the live run showed. The human approval step, with the change summary, is the control.
@@ -50,7 +57,7 @@ A passing repair prints a change summary against the failed draft, with warnings
 - The `claude --version` pre-check cannot verify authentication; an unauthenticated CLI fails later as a recorded provider failure.
 - Recordings contain the prompt and the model response (demo evidence). The session file does not.
 - The protected-file guard is a hash pin: someone who edits a file and re-pins it defeats it, but that appears as a manifest diff in review. It replaced a git-based guard that skipped in a depth-1 checkout (D26).
-- **A repaired draft cannot be approved in the app.** No view loads a repair recording, and the hosted demo is replay-only. The human-approval half of the story is shown by the CLI's wording and by the existing lipid onboarding, not for a repaired rule. The optional in-app panel (task 14) was deferred (D33), and an acknowledgement step was not built because it would gate nothing (D34). `npm run repair:demo` replays the recorded live repair instead.
+- **A repaired draft cannot be approved in the app; it can be reviewed and approved in a CLI.** No browser view loads a repair recording, and the hosted demo is replay-only (task 14, the in-app panel, is deferred, D33). The approval gap is closed by `scripts/review-repair.ts` (D35–D37; `npm run review:demo` runs the review without approving): it re-hashes the draft, re-runs the complete gate, shows the diff against the failed draft and against the active rule, explains each warning, and approves only through the core `approve()` after three typed confirmations from a TTY. **Limit:** typed confirmations stop accidental and scripted approval, not a determined local actor driving a pty, and the approver identity is a typed name.
 - The repaired rule relies on the engine's exact-decimal check where the narrow pattern also refused (D30). That function is pinned by the manifest.
 - During development one **unrecorded live call** was made by accident (a bare invocation defaulted to the live provider). Nothing was written or approved. It is why a real call now needs an explicit `--live`.
 - Synthetic data only. Nothing here is clinically validated.

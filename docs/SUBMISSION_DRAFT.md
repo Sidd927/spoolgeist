@@ -5,7 +5,7 @@
 > - Do not submit with a placeholder left in.
 > - Every number below comes from the repository; re-check it if the code changes.
 >
-> Drafted by Claude Code on 1 Dec 2026 for the entrant to edit. Field names follow the Devpost form.
+> Drafted by Claude Code on 1 Dec 2026; the Kiro section and test figures were updated in a Kiro session on 2 Dec 2026. For the entrant to edit. Field names follow the Devpost form.
 
 ---
 
@@ -75,7 +75,7 @@ It is reproducible in about 10 seconds, and CI enforces the zero (`docs/EVALUATI
 - A pure engine package (`re2js`, exact decimal comparison, a pure-TS SHA-256 so hashes match in Node and the browser).
 - React 19 + Vite as a static app on GitHub Pages; the engine runs in the visitor's browser.
 - A Node `net` print listener.
-- vitest + fast-check: **191 tests**, including property-based, adversarial, real-TCP integration and copy-honesty tests.
+- vitest + fast-check: **1,117 tests pass, 1 skipped** (the skip is the full evaluation report writer, which runs only with `EVAL_FULL=1`), including property-based, adversarial, real-TCP integration and copy-honesty tests.
 
 ### How Kiro was used
 *Written to be exactly true. Kiro built the foundation. When the monthly credits ran out on 28 Nov, development continued in Claude Code against Kiro's spec. `PRIOR_WORK.md` records who did what, commit by commit.*
@@ -90,15 +90,17 @@ It is reproducible in about 10 seconds, and CI enforces the zero (`docs/EVALUATI
     Both were caught when we reviewed the code against the spec's own properties, using Claude Code after the credits ran out. Both became tests.
 - **Kiro implemented** tasks 1 (monorepo and toolchain), 2 (domain types), 3.1 (the RE2 expression runner) and 4.1 (the layout detector), plus a first draft of 5.1 (the extraction engine). That draft is committed unmodified as `5021208`. Kiro's execution history for these tasks is in `.kiro/specs/golden-path-application/tasks.meta.json`.
 - **Property-based testing (Kiro).** Kiro wrote fast-check properties for the expression runner (Property 11: unsafe RE2 constructs are always rejected at compile time; Property 12: timeout handling), ran them and recorded them as passed. Property tests then became the backbone of the project: every safety claim in the engine has a property behind it.
-- **Steering docs.** ⟦FILL after the Kiro session (KIRO_RESUMPTION_PLAN K1): what steering you created in Kiro, and one concrete example of how it changed Kiro's output. If none was created, write "We did not use steering." Do not claim it.⟧
-- **Agent hooks.** ⟦FILL after K2: which hooks, what triggers them, and what they caught or automated. If none, say so.⟧
-- **Second spec / further Kiro tasks.** ⟦FILL after K3, e.g. "the gate-feedback repair loop was specified and implemented in Kiro": requirements, tasks Kiro implemented, any PBT Kiro added.⟧
-- **MCP, powers, custom agents, Kiro CLI/Web/Crew.** ⟦FILL only with what you actually used. Otherwise: "We used the Kiro IDE only."⟧
-- **What surprised us.** ⟦FILL, optional: one honest moment where Kiro did something you did not expect.⟧
+- **Steering.** Five files in `.kiro/steering/` (product, safety, workflow, code conventions, architecture). The safety file states the rule "never weaken a validator, gate case or engine refusal to make a test, feature or deadline easier" and the definition of done, and they were in the agent's context for the work below. We cannot show a single before-and-after output change from them, so we do not claim one.
+- **Agent hooks.** Four hooks in `.kiro/hooks/`: core tests on a core save, the frontend honesty tests on a frontend save, a failure report on each prompt, and a release check after a task. Each command was verified by running it through its runner, on a success path and a failure path (see the table in `docs/KIRO_HOOKS.md`). **We have not yet observed Kiro's IDE firing any of them**, and we say so rather than claim it.
+- **A second spec, `ai-repair-loop`, specified and implemented in Kiro.** When an AI-drafted rule fails the gate, a bounded loop feeds the real failing cases back to the model and challenges the correction with the complete gate again. A model can never approve its own rule. Kiro wrote requirements, design and tasks, then implemented them with its spec-task-execution sub-agent, including property-based tests. One real run was recorded: one model call, the gate passed 48 of 48. The model had also broadened four value patterns beyond the fix, so the tool prints a change summary with warnings, and the repaired rule on our held-out corpus had 8,977 unsafe variants and 0 accepted.
+- **A hardening audit and a review path, in Kiro.** The audit found a real gate defect (an extract with no pinned unit passed the gate and the engine accepted `g/dL` read as `mg/dL`); it was fixed with a new gate case and a test that fails without the fix. A review-and-approve CLI now shows the diff against the failed draft and against the rule it would replace, explains each warning, and approves only through the real lifecycle after typed confirmations. Typed confirmations are not authentication, and a determined local actor can drive them.
+- **MCP, powers, custom agents, Kiro CLI/Web.** None. We used the Kiro IDE (spec, steering, hooks, agent and its task sub-agent) only.
+- **What surprised us.** The unit-pinning gap sat behind a passing gate with 47 cases. Reading the gate's own cases against the engine's behaviour found it; a passing gate had looked like a finished one.
 
 **Other AI used:**
 - **In the product:** the rule drafts were produced by a real model (`claude-sonnet-5-5`) from the exact prompt in `onboarding-prompt.ts`. They were captured once with `scripts/record-drafts.ts` and stored unedited, with the prompt's SHA-256. The hosted demo replays them and makes no live AI calls.
-- **In development:** Claude Code was used for the research prototype (21–22 Nov), disclosed in `PRIOR_WORK.md`, and for development after 28 Nov.
+- **In development:** Claude Code was used for the research prototype (21–22 Nov), disclosed in `PRIOR_WORK.md`, and for the frontend, evaluation and print listener (28 Nov to 1 Dec). Kiro did the work in the Kiro list above.
+- **In the repair experiment:** the live run called the external model `claude-sonnet-5-5` through the `claude` CLI. That model is the product's provider, not the tool that wrote the code.
 
 ## Challenges we ran into
 - **Strictness against usefulness.** Whole-line matching is what makes refusal trustworthy, but real print streams use CRLF and right-pad lines with spaces, and the strict engine refused *everything*. We added an ingestion step that changes only line endings, trailing padding and page-eject form feeds. It reports each change and never touches anything inside a line. A property test pins this.
@@ -115,7 +117,7 @@ It is reproducible in about 10 seconds, and CI enforces the zero (`docs/EVALUATI
 - "AI in the loop" and "AI on the hot path" are different design decisions. Moving the AI to rule-authoring time, behind an adversarial gate, made the per-document path deterministic, fast (under 1 ms per printout) and explainable.
 
 ## What's next for Spoolgeist
-- A gate-feedback repair loop: the AI re-drafts using the cases it failed, and is never auto-approved. ⟦update if built in Kiro⟧
+- An in-app panel for reviewing a repaired draft (today the review and approval run in a CLI, and the hosted demo is replay-only).
 - Printer-language support (PCL / PostScript text extraction) in front of the same strict engine.
 - Talking to hospital IT and integrators. The customer problem is still a hypothesis; we have no user validation yet.
 
@@ -125,6 +127,6 @@ typescript · react · vite · re2js · fast-check · vitest · node.js · githu
 **Limitations (stated in the app):**
 - Synthetic data only.
 - Not a medical device; no clinical validation.
-- Approvals live in browser storage and are not an audit trail.
+- Approvals live in browser storage and are not an audit trail. The CLI review writes an audit file, but the approver is a typed name, not an authenticated identity.
 - Line order is not enforced.
 - The gate is evidence, not proof.

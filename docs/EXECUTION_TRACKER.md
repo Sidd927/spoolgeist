@@ -66,3 +66,17 @@ Spec: `.kiro/specs/golden-path-application/tasks.md` (Kiro; checkboxes are left 
 | 6 Recording privacy | safeguards and scans | D31, D32 |
 | 7 Task 14 | deferred; `npm run repair:demo` | D33 |
 | 8 Final verification | see the verification log | n/a |
+
+## Final integration, 2 Dec 2026 (Kiro)
+| Part | Outcome | Decision |
+|---|---|---|
+| Baseline | tree clean; 1,004 pass, 1 skipped; typecheck 0; audit 0 | n/a |
+| Hooks | per-hook table in [KIRO_HOOKS.md](KIRO_HOOKS.md); success and failure paths exercised through the runner; **IDE firing not observed** | D41 |
+| Human approval path | `scripts/review-repair.ts`, 37 tests, mutation-checked (TTY, hash binding, acknowledgement, failed gate), pty-verified for mechanics only | D35–D37 |
+| Numeric and unit | 71-test contract table, mutation-checked | D40 |
+| Privacy | allowlist and no-echo tests (56 in the file) | D39 |
+| CI | separate advisory audit job; script typecheck; manifest guard runs in shallow CI | D38 |
+| CLI | bare invocation exits 2 with usage; `npm run repair:demo` replays with no model call; no new live call made | D33 |
+
+**Clean-checkout verification (fresh depth-1 clone of the branch at `f85e71b`, Node 22.23.5):** `npm ci` 0; typecheck 0; `npm test` 48 files, **1,117 passed, 1 skipped**; build 0; `npm audit --audit-level=high` 0 vulnerabilities. `EVAL_FULL=1` evaluation: 4 passed and `docs/EVALUATION.md` byte-identical. Manifest guard: 9 passed. Skipped test: the evaluation report writer without `EVAL_FULL`. Built bundle: no `ANTHROPIC`, `REPAIR_MODEL` or `sk-ant`; the string `claude -p` appears only as recording provenance text.
+

@@ -63,15 +63,15 @@ Here is the part I didn't expect. **The spec's real value was that its mistakes 
 
 Both became tests. That is the difference I felt between this and vibe coding: the spec gave me something to be *wrong against*.
 
-⟦FILL, after your Kiro session: steering. For example, "I added steering files for product, tech and safety. The safety one says never weaken a validator to make a test pass. When Kiro later … it …" Keep it to what actually happened.⟧
+I added five steering files: product, safety, workflow, code conventions and architecture. The safety one says never to weaken a validator, gate case or engine refusal to make a test or a deadline easier. I can't point to one output that changed because of them, so I won't claim a dramatic save. What I can say is that they were in front of the agent while it worked on the safety-critical code.
 
-⟦FILL, after your Kiro session: hooks. For example, "A hook runs the core property tests whenever a file in packages/core changes. It caught …" Or delete this paragraph.⟧
+I also added four hooks (core tests on save, the frontend honesty tests on save, a failure report on each prompt, a release check after a task). I ran each command through its runner and watched it pass and fail; for instance, a banned phrase injected into a rendered view made the honesty tests fail and the runner report it. What I have **not** yet seen is the Kiro IDE firing them on its own, so I'm not claiming that.
 
-⟦FILL, if done: a second spec. For example, "For the repair loop, where the AI re-drafts using the gate cases it failed, I wrote a second spec in Kiro …"⟧
+The second spec was the repair loop: when the AI's drafted rule fails the gate, feed the failing cases back and try again, with the full gate each time and never an auto-approval. One real run fixed the rule in a single call, but the model also loosened four patterns beyond the fix. The gate still passed. That is why the tool prints what changed, and why a person approves the exact version. A later hardening pass in Kiro found a genuine gate gap (a missing unit pin) and fixed it with a test that fails without the fix.
 
 ## Honesty about tools
 
-Kiro's monthly credits ran out partway through. I continued with Claude Code, against Kiro's spec, and every place the implementation departs from the spec is written down with a reason. The repository's `PRIOR_WORK.md` lists which tool built what, and Kiro's own execution history sits in `/.kiro`. I'd rather lose points for that than blur it, especially in a project whose entire point is *not* hiding things.
+Kiro's monthly credits ran out partway through. I continued with Claude Code, against Kiro's spec, and after more credits arrived the repair loop, hooks, steering and the review tool were done in Kiro, and every place the implementation departs from the spec is written down with a reason. The repository's `PRIOR_WORK.md` lists which tool built what, and Kiro's own execution history sits in `/.kiro`. I'd rather lose points for that than blur it, especially in a project whose entire point is *not* hiding things.
 
 ## Attacking it myself
 
@@ -130,4 +130,4 @@ I build differently now: write the property first, then let the code try to brea
 Project: Spoolgeist, AI drafts a parser for legacy lab printouts once, then never touches a document again. https://sidd927.github.io/spoolgeist/
 ```
 
-*(Edit freely. If your Kiro session produces a better story, such as a hook catching something, use that instead.)*
+*(Edit freely. A truthful alternative from the later Kiro work: "A passing gate looked like a finished one. Reading the gate's cases against the engine in Kiro showed an extract with no pinned unit slipped through, so g/dL could be read as mg/dL. The fix came with a test that fails without it." Do not claim a hook caught something unless you have seen the IDE fire it.)*

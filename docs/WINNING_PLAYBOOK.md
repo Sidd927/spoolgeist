@@ -224,7 +224,7 @@ Rules we follow:
 | Clean-checkout CI emulation | **Passed** | — | Fresh worktree: `npm ci`, typecheck, 191 tests, build; `npm audit`: 0 vulnerabilities |
 | UI check of new surfaces | **Passed** | — | Evidence strip and export in the production build; no console errors |
 
-**Totals:** 191 tests pass, 1 skipped (the full evaluation runs only with `EVAL_FULL=1`). Typecheck is clean. The production build works.
+**Totals (updated 2 Dec 2026, depth-1 clean clone):** 1,117 tests pass, 1 skipped (the full evaluation runs only with `EVAL_FULL=1`). The earlier rows of this table keep the figures of their date. Typecheck is clean. The production build works.
 
 ## 11. Re-evaluation and final self-critique
 

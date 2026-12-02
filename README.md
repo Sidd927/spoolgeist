@@ -68,7 +68,9 @@ npm run build -w packages/core
 node scripts/repair-draft.ts cbc --mock-provider canned.json --out-dir /tmp/repair   # replay, no model call
 node scripts/repair-draft.ts cbc --live --record                                      # REAL model calls, explicit opt-in
 npm run repair:demo                                                                   # replay the recorded live repair: no model, nothing written
+npm run review:demo                                                                   # the human review of that repair, shown without approving
 ```
+A validated repair is still only a draft. `scripts/review-repair.ts` is the review-and-approve step: it re-hashes the draft, re-runs the complete gate, shows what changed against both the failed draft and the active rule, and approves only through the real lifecycle after typed confirmations from a terminal. It writes a new rules export and a payload-free audit file, and never overwrites the input. The typed confirmations stop accidental approval; they are not authentication.
 A first live run is recorded in `packages/app/src/frontend/demo/recordings/cbc-repair*.json`. It also showed that a repair can pass the gate while being broader than needed, so the CLI prints a change summary with warnings. Guarantees, evidence and limits: [docs/AI_REPAIR_LOOP.md](docs/AI_REPAIR_LOOP.md). The browser demo stays replay-only.
 
 ## How it works
@@ -118,7 +120,7 @@ npm run build && npm run preview -w packages/app
 More detail: [docs/DECISIONS.md](docs/DECISIONS.md), [docs/EXECUTION_TRACKER.md](docs/EXECUTION_TRACKER.md).
 
 ## How it was built
-- **Kiro** produced the first spec and tasks 1–4.1, and later (2 Dec) steering, four hooks, and the `ai-repair-loop` spec with its implementation. See [docs/AI_REPAIR_LOOP.md](docs/AI_REPAIR_LOOP.md) and [docs/KIRO_HOOKS.md](docs/KIRO_HOOKS.md).
+- **Kiro** produced the first spec and tasks 1–4.1, and later (2 Dec) steering, four hooks, the `ai-repair-loop` spec with its implementation, a release-hardening audit, and the review-and-approve CLI. The hooks' commands are verified; **their firing inside the Kiro IDE has not yet been observed** (see [docs/KIRO_HOOKS.md](docs/KIRO_HOOKS.md)). See [docs/AI_REPAIR_LOOP.md](docs/AI_REPAIR_LOOP.md) and [docs/KIRO_HOOKS.md](docs/KIRO_HOOKS.md).
 - When the Kiro credits ran out, development continued with **Claude Code**.
 - Claude Code's commits name it in their messages. Kiro's task commits (Tasks 1, 2, 3.1 and 4.1) match the execution history Kiro wrote to `.kiro/specs/golden-path-application/tasks.meta.json`. See [PRIOR_WORK.md](PRIOR_WORK.md).
 
