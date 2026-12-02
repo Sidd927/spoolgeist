@@ -16,5 +16,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["scripts/repair-draft.ts", "scripts/record-drafts.ts", "scripts/gate-recording.ts"]
+  "include": ["scripts/repair-draft.ts", "scripts/review-repair.ts", "scripts/record-drafts.ts", "scripts/gate-recording.ts"]
 }

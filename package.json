@@ -17,7 +17,8 @@
     "release-check": "npm run typecheck && npm test && npm run build && npm audit --audit-level=high",
     "typecheck:scripts": "tsc -p tsconfig.scripts.json",
     "test:honesty": "tsc -b packages/core && vitest run packages/app/src/frontend/__tests__/copy.test.ts packages/app/src/frontend/__tests__/naive.test.ts",
-    "repair:demo": "tsc -b packages/core && node scripts/repair-demo.mjs"
+    "repair:demo": "tsc -b packages/core && node scripts/repair-demo.mjs",
+    "review:demo": "tsc -b packages/core && node scripts/review-repair.ts packages/app/src/frontend/demo/recordings/cbc-repair1.json --review-only"
   },
   "devDependencies": {
     "typescript": "^5.8.0",
