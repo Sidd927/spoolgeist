@@ -53,3 +53,16 @@ Spec: `.kiro/specs/golden-path-application/tasks.md` (Kiro; checkboxes are left 
 | 15 Self-critique fix (value-pattern probe) | done | K | `2b9583d` |
 | 13 Documentation | done | K | this commit |
 | 14 Optional replay panel in the app | **not built** (cut line) | — | — |
+| 2 Dec | **Kiro: release hardening audit** (local, not pushed):<br>- gate: new `LS-<id>-unit-unpinned` case after a reproduced defect (rule without `expectedUnit` accepted `mg/dL`); shipped rules keep their case counts (CBC 48)<br>- protected-file guard now a SHA-256 manifest, no git, no skip path; mutation-checked<br>- `npm run typecheck` includes scripts; a deliberate type error is caught<br>- 178 tests on malformed numeric strings vs the broadened patterns; 65 fail when `isPlainDecimal` is neutered<br>- privacy: pre-flight synthetic check, secret redaction, committed-artifact and whole-repo scans; a regex miss and a diagnostics regression found by tests and fixed<br>- hook runner records `via=hook-stdin` vs `direct`; IDE firing still **not observed** |
+
+## Release hardening, 2 Dec 2026
+| Item | Outcome | Decision |
+|---|---|---|
+| 1 Hooks | provenance recording added; IDE firing of PostFileSave and UserPromptSubmit **not observed**, PostTaskExec circumstantial; procedure for you in [KIRO_HOOKS.md](KIRO_HOOKS.md) | D24, D28 |
+| 2 Pattern broadening | malformed numerics always refused; reason changes, outcome does not; no lexical gate case; warning count on the RESULT line; no acknowledgement built (no approval path) | D29, D30, D34 |
+| 3 Unit looseness | observation safe; defect found next to it and fixed | D25 |
+| 4 N3 in CI | manifest guard, executes everywhere | D26 |
+| 5 Script typecheck | in `npm run typecheck` | D27 |
+| 6 Recording privacy | safeguards and scans | D31, D32 |
+| 7 Task 14 | deferred; `npm run repair:demo` | D33 |
+| 8 Final verification | see the verification log | n/a |

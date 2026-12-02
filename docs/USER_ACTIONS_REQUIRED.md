@@ -74,6 +74,7 @@ Items are ordered by urgency. "Blocks" says what cannot happen until the item is
 - **Why:** the hook files exist in `.kiro/hooks/` and their commands were verified by running them directly, but the agent session could not observe the IDE firing them. The write-up must not claim more than you can show.
 - **How:** in Kiro, save a file under `packages/core/src/` (for example add a blank line to a comment) and watch the hook run; take a screenshot or a short recording. Then send a prompt and confirm the "Pending hook-failure report" hook prints nothing when all checks pass. Revert the edit.
 - **If a hook does not fire:** tell Claude Code or Kiro the exact behaviour; do not claim it.
+- **Exact steps** (PostFileSave, the UserPromptSubmit failure report, PostTaskExec) and what to expect are in [docs/KIRO_HOOKS.md](KIRO_HOOKS.md), section "How to verify the three unobserved behaviours in the IDE". `node scripts/hooks/evidence.mjs` shows which runs came from Kiro (`via=hook-stdin`) and which were run by hand (`via=direct`).
 
 ## A9. Review the AI repair loop evidence and decide how to show it (before the video)
 - **Read:** [docs/AI_REPAIR_LOOP.md](AI_REPAIR_LOOP.md). It records one live run, an honest finding (the model broadened four patterns beyond the fix) and the limits.

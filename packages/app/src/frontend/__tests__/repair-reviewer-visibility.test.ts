@@ -62,3 +62,17 @@ describe("a repair with no warnings still does not claim safety", () => {
     expect(r.result).not.toContain("CHANGE WARNING(S)");
   });
 });
+
+describe("npm run repair:demo (one-command replay of the recorded live repair)", () => {
+  it("replays through the real CLI with no model call, shows the warnings, and writes nothing into the repository", () => {
+    const before = spawnSync("git", ["status", "--short"], { cwd: ROOT, encoding: "utf8" }).stdout;
+    const r = spawnSync("node", ["scripts/repair-demo.mjs"], { cwd: ROOT, encoding: "utf8" });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("REPLAY of a recorded live repair");
+    expect(r.stdout).toContain("The model is NOT called now");
+    expect(r.stdout).toContain("Live AI calls in this session: 0");
+    expect(r.stdout).toContain("WITH 4 CHANGE WARNING(S)");
+    expect(r.stdout).not.toMatch(/Live provider run/);
+    expect(spawnSync("git", ["status", "--short"], { cwd: ROOT, encoding: "utf8" }).stdout).toBe(before);
+  });
+});

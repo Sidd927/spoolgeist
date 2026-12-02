@@ -31,3 +31,22 @@ once per triggering event.
 
 The runner (`scripts/hooks/runner.mjs`) resolves the repo root from its
 own path, so hooks work regardless of the shell's working directory.
+
+## Verification status: what has and has not been observed (2 Dec 2026)
+| Behaviour | Status | Evidence |
+|---|---|---|
+| The four hook files are valid and name real commands | verified | JSON parsed; commands run |
+| Each command, through the runner, exits with the command's code, records `passed`/`FAILED`, and keeps a failure tail | verified | `hook-runner.test.ts` (11 tests; swallowing the exit code and an unbounded stdin read were each mutation-checked) |
+| The reporter prints a failed check's detail and clears it when the check later passes | verified (reporter in isolation) | same tests |
+| A runner can tell a Kiro-fired run (`via=hook-stdin`) from a hand run (`via=direct`) | verified (simulated stdin) | same tests. **A real Kiro stdin payload has not been seen**, so the key names it carries are unknown. |
+| `PostTaskExec` fires when a task is completed through Kiro's task tooling | **circumstantial, not conclusive** | `release-check.json` was last written (06:55:20Z) at the moment the final spec task was completed, and no manual `release-check` run was made after the earlier checkpoint. The runner of that time did not record provenance. |
+| `PostFileSave` fires on a save in the editor | **not observed** | `core-safety.json` stayed at the last hand-run time through many agent edits. Edits written by an agent's shell or file tools do not behave like a user's editor save. |
+| `UserPromptSubmit` output reaches the agent | **not observed** | Status files existed throughout, yet no "Hooks: N check(s) passed" text ever appeared in the agent's context. The forwarding may not be active in this harness. |
+| The honesty hook tests a fresh core | verified (by design change D28) | it runs `npm run test:honesty` |
+
+### How to verify the three unobserved behaviours in the IDE (action A8)
+Do these in the Kiro editor yourself. Nothing here is committed.
+1. **PostFileSave, harmless.** Open `packages/core/src/index.ts`, add a blank line at the end, save (⌘S). Wait about 15 seconds. Run `node scripts/hooks/evidence.mjs`. Expected: a `core-safety` row with a new time and `via=hook-stdin keys=[…]`. If it shows `via=direct` or the time did not change, the hook did not fire from the editor. Undo the edit and save again.
+2. **UserPromptSubmit failure report, real.** Create `packages/core/src/__tests__/zz-hook-probe.test.ts` containing `import { it, expect } from "vitest"; it("hook probe", () => { expect(1).toBe(2); });` and save. The core hook should run and record `FAILED`. Then send any message to the agent in chat, for example "what did the hook report?". Expected: the agent sees "HOOK CHECK FAILED: core-safety" with the vitest output. Then **delete the probe file**, save any core file again so the check re-runs and passes, and send one more message to confirm the failure is gone. Do not commit the probe file.
+3. **PostTaskExec.** Mark any spec task complete from Kiro's task view and run `node scripts/hooks/evidence.mjs`. Expected: `release-check` with a new time and `via=hook-stdin`.
+Keep a screenshot or a short recording, and the output of `node scripts/hooks/evidence.mjs`. Report any row that stays `via=direct`; do not claim a hook that did not fire.

@@ -67,6 +67,7 @@ When an AI-drafted rule fails the gate, a bounded loop can feed the failing case
 npm run build -w packages/core
 node scripts/repair-draft.ts cbc --mock-provider canned.json --out-dir /tmp/repair   # replay, no model call
 node scripts/repair-draft.ts cbc --live --record                                      # REAL model calls, explicit opt-in
+npm run repair:demo                                                                   # replay the recorded live repair: no model, nothing written
 ```
 A first live run is recorded in `packages/app/src/frontend/demo/recordings/cbc-repair*.json`. It also showed that a repair can pass the gate while being broader than needed, so the CLI prints a change summary with warnings. Guarantees, evidence and limits: [docs/AI_REPAIR_LOOP.md](docs/AI_REPAIR_LOOP.md). The browser demo stays replay-only.
 

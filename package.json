@@ -16,7 +16,8 @@
     "evaluate": "tsc -b packages/core && EVAL_FULL=1 vitest run packages/app/src/frontend/__tests__/evaluation.test.ts",
     "release-check": "npm run typecheck && npm test && npm run build && npm audit --audit-level=high",
     "typecheck:scripts": "tsc -p tsconfig.scripts.json",
-    "test:honesty": "tsc -b packages/core && vitest run packages/app/src/frontend/__tests__/copy.test.ts packages/app/src/frontend/__tests__/naive.test.ts"
+    "test:honesty": "tsc -b packages/core && vitest run packages/app/src/frontend/__tests__/copy.test.ts packages/app/src/frontend/__tests__/naive.test.ts",
+    "repair:demo": "tsc -b packages/core && node scripts/repair-demo.mjs"
   },
   "devDependencies": {
     "typescript": "^5.8.0",
