@@ -59,7 +59,7 @@ The combination is uncommon. Its *components* are not: AI template generation is
 | New project, built during 30 Oct–4 Dec; disclose pre-existing work | Rules "New Projects Only" | Yes | Met | Research repo from 21–22 Nov (inside the period); PRIOR_WORK.md discloses it | Keep the disclosure accurate | Disqualification |
 | Public GitHub repo with all source, assets and instructions | Overview | Yes | Met | `Sidd927/spoolgeist` is PUBLIC (gh API) | Push the final branch (needs your approval) | Disqualification |
 | OSI licence detectable in About | Overview | Yes | Met | licenseInfo MIT (gh API) | None | Disqualification |
-| `/.kiro` at the root, not ignored, showing specs, hooks and steering | Overview | Yes | **Partial**: specs only | `.kiro/` is tracked; `.gitignore` notes "never ignore /.kiro" | Steering and hooks created in Kiro | Low score; Stage One risk |
+| `/.kiro` at the root, not ignored, showing specs, hooks and steering | Overview | Yes | **Met on 2 Dec** (two specs, five steering files, four hooks; hook firing in the IDE still to be evidenced, USER_ACTIONS A8) | `.kiro/` is tracked; `.gitignore` notes "never ignore /.kiro" | Steering and hooks created in Kiro | Low score; Stage One risk |
 | Working app URL | Overview | Yes | Met (old UI) | sidd927.github.io/spoolgeist returns 200, serving `5cad312` | Deploy the final branch; **keep it live until 29 Jan 2027** (judging period) [OFFICIAL] | Cannot judge |
 | Text description | Overview | Yes | Draft | docs/SUBMISSION_DRAFT.md | Finalise | Weak presentation |
 | Demo video under 3 min, public YouTube, working on device, no copyrighted music | Overview | Yes | **Not started** | docs/DEMO_SCRIPT.md | You record and upload it | Presentation 20%; incomplete submission |
@@ -220,7 +220,7 @@ Rules we follow:
 | G2: documented ingestion normalisation | **Done** | `1fb940e` | A CRLF, padded stream is refused raw and accepted normalised; tricks inside a line still refuse; idempotence property |
 | G5: adversarial evaluation | **Done** | `361ab78` | docs/EVALUATION.md: **26,954 unsafe, 0 accepted; search-based 63.5% "succeeded"; 9,000 of 9,000 benign accepted.** CI asserts the zero. Shown not to be vacuous: disabling G1 fails 8 test files. A drift test guards the published numbers. |
 | G6: RAW/9100 print listener + rules export | **Done** | `6867725` | 10 real-TCP integration tests; the CLI verified with `nc`; a browser-exported rules file loads and verifies in the listener |
-| G7: AI repair loop | **Reserved for Kiro** (K3) | — | So that a real Kiro spec builds a real feature |
+| G7: AI repair loop | **Done in Kiro** (spec `ai-repair-loop`, 2 Dec) | `22afdd4`, `1666b6b`, `076f839`, `2b9583d` | Pure core plus CLI; 732 tests; 1 recorded live run (1 call, 48/48 gate, nothing approved); held-out corpus on the repaired rule: 8,977 unsafe, 0 accepted. Limits: [AI_REPAIR_LOOP.md](AI_REPAIR_LOOP.md). |
 | Clean-checkout CI emulation | **Passed** | — | Fresh worktree: `npm ci`, typecheck, 191 tests, build; `npm audit`: 0 vulnerabilities |
 | UI check of new surfaces | **Passed** | — | Evidence strip and export in the production build; no console errors |
 

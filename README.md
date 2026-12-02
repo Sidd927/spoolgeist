@@ -61,6 +61,15 @@ job 1  882 bytes  sha256 8cf2f1a20953
 
 Older links (`#/process?r=…`, `#/onboard`, `#/rules`, `#/about`) still work and redirect to the new screens.
 
+## AI repair loop (CLI)
+When an AI-drafted rule fails the gate, a bounded loop can feed the failing cases back to the model and challenge the corrected draft with the **complete** gate again. The model can never approve its own rule: a passing repair is a validated draft that still needs a named human.
+```bash
+npm run build -w packages/core
+node scripts/repair-draft.ts cbc --mock-provider canned.json --out-dir /tmp/repair   # replay, no model call
+node scripts/repair-draft.ts cbc --live --record                                      # REAL model calls, explicit opt-in
+```
+A first live run is recorded in `packages/app/src/frontend/demo/recordings/cbc-repair*.json`. It also showed that a repair can pass the gate while being broader than needed, so the CLI prints a change summary with warnings. Guarantees, evidence and limits: [docs/AI_REPAIR_LOOP.md](docs/AI_REPAIR_LOOP.md). The browser demo stays replay-only.
+
 ## How it works
 ```
 packages/core   pure TypeScript, no I/O
@@ -74,7 +83,7 @@ packages/core   pure TypeScript, no I/O
   onboarding-prompt.ts the exact prompt sent to the model (versioned, hashed)
 packages/app    React SPA (Greenbar design system); demo data and recordings
 scripts/        record-drafts.ts (real model call), gate-recording.ts
-.kiro/          Kiro spec: requirements, design, task plan
+.kiro/          Kiro: two specs (golden-path-application, ai-repair-loop), steering, hooks
 ```
 The engine produces exactly one of four states:
 - **accepted:** every line is explained and every value is plausible;
@@ -108,7 +117,7 @@ npm run build && npm run preview -w packages/app
 More detail: [docs/DECISIONS.md](docs/DECISIONS.md), [docs/EXECUTION_TRACKER.md](docs/EXECUTION_TRACKER.md).
 
 ## How it was built
-- **Kiro** produced the spec in `/.kiro` and the first implementation tasks.
+- **Kiro** produced the first spec and tasks 1–4.1, and later (2 Dec) steering, four hooks, and the `ai-repair-loop` spec with its implementation. See [docs/AI_REPAIR_LOOP.md](docs/AI_REPAIR_LOOP.md) and [docs/KIRO_HOOKS.md](docs/KIRO_HOOKS.md).
 - When the Kiro credits ran out, development continued with **Claude Code**.
 - Claude Code's commits name it in their messages. Kiro's task commits (Tasks 1, 2, 3.1 and 4.1) match the execution history Kiro wrote to `.kiro/specs/golden-path-application/tasks.meta.json`. See [PRIOR_WORK.md](PRIOR_WORK.md).
 

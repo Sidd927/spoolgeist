@@ -7,6 +7,12 @@
 - Kiro's execution history for tasks 1, 2, 3.1 and 4.1;
 - a property-based test run for Properties 11 and 12.
 
+## Status (2 Dec 2026): K1, K2 and K3 done in Kiro
+- **K1 steering:** five files in `.kiro/steering/` (`d157905`).
+- **K2 hooks:** four hooks in `.kiro/hooks/` (`c70e0a1`, [KIRO_HOOKS.md](KIRO_HOOKS.md)). Their commands were verified by running them directly, including a deliberate failure path. **Their firing inside the Kiro IDE was not observed**, so capture a screenshot or recording before claiming it (USER_ACTIONS A8).
+- **K3 spec `ai-repair-loop`:** requirements, design and tasks (`e82ab03`), implemented task by task (`22afdd4`, `1666b6b`, `076f839`, `2b9583d`). Tasks 1–13 and 15 are done; **task 14 (in-app replay panel) was not built**. See [AI_REPAIR_LOOP.md](AI_REPAIR_LOOP.md).
+- **K4 MCP and powers:** not used. Nothing is claimed.
+
 **Integrity rules:**
 - Everything below is done **in Kiro**: IDE, CLI or Web.
 - Commit what Kiro produces as it produces it, with messages that say "Kiro".

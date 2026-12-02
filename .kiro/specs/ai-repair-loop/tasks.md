@@ -275,7 +275,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
   - _Requirements: 3.4, 8.1, 8.2, 9.1, 9.3, 12.1, 12.4_
   - Dependencies: 11
 
-- [ ] 13. Documentation and status updates
+- [x] 13. Documentation and status updates
   - `docs/DECISIONS.md`: entries for (a) mutation-fragment exposure in feedback sent to the model (accepted, pre-existing in the draft prompt), (b) separate `repair-prompt/v1` instead of changing the draft prompt (protects recorded hashes), (c) stall rule made a fixed rule rather than optional, (d) `summarizeRuleChange` in its own file, (e) tests required rather than optional per repo definition of done.
   - `docs/EXECUTION_TRACKER.md`: add task-by-task status for this spec, with task 12 marked open or done depending on what actually happened.
   - `PRIOR_WORK.md`: add a development log entry that states plainly which parts Kiro produced and which (if any) Claude Code produced for this feature, and that the live run used the user's `claude` CLI if it happened. Do not attribute one tool's work to the other.

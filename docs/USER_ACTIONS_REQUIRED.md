@@ -8,7 +8,7 @@
 
 Items are ordered by urgency. "Blocks" says what cannot happen until the item is done.
 
-## A1. Kiro credits: REQUESTED (confirmed by you on 1 Dec). Next: redeem the code by Fri 4 Dec
+## A1. Kiro credits: REDEEMED (2 Dec, confirmed by you). Nothing further needed
 - **Status:** request made. Credits usually arrive within 48 business hours. When the code arrives, redeem it at app.kiro.dev and check the usage dashboard for the "kiroween" prefix. Then start A2 straight away.
 
 ### Original instructions (kept for reference)
@@ -22,7 +22,7 @@ Items are ordered by urgency. "Blocks" says what cannot happen until the item is
 - **Blocks:** everything in [KIRO_RESUMPTION_PLAN.md](KIRO_RESUMPTION_PLAN.md).
 - **Can Claude Code continue without it?** Yes, on all non-Kiro work. The Kiro work cannot be done by anyone but you, in Kiro.
 
-## A2. Do the Kiro sessions (Tue 1 – Wed 2 Dec)
+## A2. Do the Kiro sessions: DONE on 2 Dec (K1 steering, K2 hooks, K3 `ai-repair-loop`); see KIRO_RESUMPTION_PLAN.md
 - **Why:** the 20% criterion and the Stage One check (see A1).
 - **How:** follow [KIRO_RESUMPTION_PLAN.md](KIRO_RESUMPTION_PLAN.md), in this order:
   1. **K1, steering:** about 30 minutes.
@@ -69,3 +69,14 @@ Items are ordered by urgency. "Blocks" says what cannot happen until the item is
 ## A7. Keep the live demo up through judging (16 Dec 2026 – 29 Jan 2027)
 - Do not push breaking changes to `main` after submission.
 - Do not disable GitHub Pages.
+
+## A8. Capture evidence that the hooks fire inside Kiro (before the video and write-up)
+- **Why:** the hook files exist in `.kiro/hooks/` and their commands were verified by running them directly, but the agent session could not observe the IDE firing them. The write-up must not claim more than you can show.
+- **How:** in Kiro, save a file under `packages/core/src/` (for example add a blank line to a comment) and watch the hook run; take a screenshot or a short recording. Then send a prompt and confirm the "Pending hook-failure report" hook prints nothing when all checks pass. Revert the edit.
+- **If a hook does not fire:** tell Claude Code or Kiro the exact behaviour; do not claim it.
+
+## A9. Review the AI repair loop evidence and decide how to show it (before the video)
+- **Read:** [docs/AI_REPAIR_LOOP.md](AI_REPAIR_LOOP.md). It records one live run, an honest finding (the model broadened four patterns beyond the fix) and the limits.
+- **Decide:** whether the video shows the CLI run (a replay with `--mock-provider` is safe and instant), and whether to build the optional in-app replay panel (task 14, not built).
+- **Refresh:** docs/SUBMISSION_DRAFT.md and the blog and social drafts still describe the Kiro work as it stood on 1 Dec. They need updating from PRIOR_WORK.md, KIRO_HOOKS.md and AI_REPAIR_LOOP.md before you paste anything into Devpost.
+- **Merge and deploy:** nothing from the redesign branch or from this work has been pushed, merged or deployed.

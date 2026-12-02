@@ -39,3 +39,17 @@ Spec: `.kiro/specs/golden-path-application/tasks.md` (Kiro; checkboxes are left 
 | 1 Dec | **Product-experience redesign** (branch `redesign/product-experience`, local only):<br>- `npm run typecheck` clean; `vitest`: 156 tests pass; production build OK<br>- Playwright on the production build at 1440, 1280, 820 and 390 px, light and dark: queue, accepted, refused, review, unknown, teach flow (draft → gate 41/41 → approval → next patient accepted with 0 AI calls), layouts, careless edit caught by the gate (40/41), evidence, How it works, paste, edit copy, reload persistence<br>- axe-core 4.14 (WCAG 2.0/2.1 A and AA plus best practice): 0 violations in 16 page/theme combinations plus the draft, gate, approval and dialog states<br>- keyboard: logical tab order, visible focus, Enter selects a result, Esc closes dialogs<br>- console: 0 errors, 0 warnings | works; **not deployed** |
 | 1 Dec | **Story-led second pass** (same branch, local only):<br>- typecheck clean; vitest: 162 tests pass (6 new: the comparison extractor against the engine on the same rule, and overview honesty)<br>- Playwright on the production build at 1440, 1280, 820 and 390 px, light and dark: overview duel (all three modes plus custom values), gate chapter and loosened pattern, guided demo stops, teach flow with the matrix, job replay (mid-run and Skip/Replay)<br>- axe-core 4.14: 0 violations in 10 new states across both themes<br>- console: 0 errors, 0 warnings | works; **not deployed** |
 | 1 Dec | **Strategy and hardening** (local, not deployed):<br>- G1 template-variation review (`44625ae`)<br>- G2 ingestion normalisation (`1fb940e`)<br>- G5 evaluation: 26,954 unsafe, 0 accepted (`361ab78`)<br>- G6 RAW/9100 listener (`6867725`)<br>- 191 tests<br>- clean-checkout CI emulation passed; npm audit 0 | works; see WINNING_PLAYBOOK.md §10 |
+| 2 Dec | **Kiro: ai-repair-loop** (branch `redesign/product-experience`, local only):<br>- full suite 732 passed, 1 skipped (baseline 191); typecheck clean; `npm run release-check` (typecheck, tests, build, `npm audit`: 0 vulnerabilities) passed<br>- adversarial evaluation still 0 accepted (`EVAL_FULL=1`)<br>- engine, gate, lifecycle, parser, prompt, hash and types unchanged vs `e82ab03`<br>- every safety test mutation-checked; vacuous tests found and fixed (Property 8 sanitiser, attempt-limit guard, N3 guard run from the wrong directory)<br>- real SIGINT reproduced independently: exit 1 in under 1 s, session `cancelled`, no orphan process<br>- first live repair run: 1 live call, 48/48 gate, draft awaiting approval; held-out corpus: 8,977 unsafe, 0 accepted |
+
+## Kiro work, 2 Dec 2026 (spec `ai-repair-loop`)
+| Task | Status | By | Commit |
+|---|---|---|---|
+| Steering (5 files) | done | K | `d157905` |
+| Hooks (4) with runner and reporter | done; commands verified by running them directly, **IDE firing not observed** | K | `c70e0a1` |
+| Spec: requirements, design (reviewed and corrected once), tasks | done | K | `e82ab03` |
+| 1 Feedback serializer, 2 repair prompt, 3–4 session state machine, 5 change summary, 6 exports and guards, 7 Checkpoint A | done | K | `22afdd4` |
+| 8 Broken seed fixture, 9 orchestrator and CLI, 10 integration and adversarial tests, 11 Checkpoint B | done | K | `1666b6b` |
+| 12 Live run | done: 1 live call, recorded unedited | K | `076f839` |
+| 15 Self-critique fix (value-pattern probe) | done | K | `2b9583d` |
+| 13 Documentation | done | K | this commit |
+| 14 Optional replay panel in the app | **not built** (cut line) | — | — |
