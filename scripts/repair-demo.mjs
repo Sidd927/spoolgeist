@@ -22,6 +22,8 @@ writeFileSync(canned, JSON.stringify([{ text: rec.responseText }]));
 console.log(
   `REPLAY of a recorded live repair (captured ${rec.capturedAt}, model ${rec.aiModel}).\n` +
     "The model is NOT called now. The recorded response is checked again by the real complete validation gate.\n" +
+    "Reading the lines below: the CLI calls its replay mechanism a \"mock provider\". That is only the name of the mechanism.\n" +
+    "The response being replayed is the recorded output of the real model above, not an invented one.\n" +
     `Temporary output: ${dir}\n`,
 );
 const r = spawnSync("node", ["scripts/repair-draft.ts", "cbc", "--mock-provider", canned, "--out-dir", path.join(dir, "out")], { cwd: root, stdio: "inherit" });
