@@ -1,9 +1,13 @@
 /**
  * Shared fixtures for the ai-repair-loop integration tests (spec tasks 10.1-10.3).
- * Fake deps only: no model, no network, no filesystem. Not a test file itself.
+ * Fake deps only: no model, no network, no writes. (snapshotDir only READS a directory, to prove a
+ * test run wrote nothing into it.) Not a test file itself.
  *
  * Extends (does not replace) the helpers in repair-orchestrator.smoke.test.ts.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { vi } from "vitest";
 import {
   createDraft,
@@ -129,4 +133,15 @@ export function makeHarness(
     ...over,
   };
   return { deps, prompts, gateInputs, gateResults, runGate, calls: () => prompts.length };
+}
+
+/**
+ * Content snapshot of a directory (name + SHA-256 per file, sorted). Used to prove a test run wrote
+ * nothing into a protected directory. Unlike `git status`, it does not depend on the developer's
+ * working-tree state (e.g. legitimately uncommitted recordings) and detects any changed byte.
+ */
+export function snapshotDir(dir: string): string[] {
+  return readdirSync(dir)
+    .sort()
+    .map((name) => name + ":" + createHash("sha256").update(readFileSync(join(dir, name))).digest("hex"));
 }

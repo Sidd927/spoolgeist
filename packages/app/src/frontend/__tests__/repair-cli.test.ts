@@ -18,8 +18,13 @@ import {
   type FsOps,
 } from "../../../../../scripts/repair-draft.ts";
 import { RECORDINGS } from "../demo/recordings.js";
+import { snapshotDir } from "./repair-integration.helpers.js";
 
 const ROOT = fileURLToPath(new URL("../../../../../", import.meta.url));
+// Content baseline of the shipped recordings dir, taken at module load: any subprocess test below that
+// wrote into it would change this snapshot (independent of git / working-tree state).
+const REC_ABS = join(ROOT, "packages/app/src/frontend/demo/recordings");
+const REC_BASELINE = snapshotDir(REC_ABS);
 const GOOD = RECORDINGS.cbc.responseText;
 
 function tmp(): string {
@@ -335,8 +340,7 @@ describe("real subprocess end-to-end (mock provider)", () => {
     expect(r.stdout).toContain("AWAITING HUMAN APPROVAL");
     expect(existsSync(join(outDir, "cbc-repair-session.json"))).toBe(true);
     expect(readdirSync(outDir)).toEqual(["cbc-repair-session.json"]);
-    const git = spawnSync("git", ["status", "--short", "packages/app/src/frontend/demo/recordings"], { cwd: ROOT, encoding: "utf8" });
-    expect(git.stdout).toBe("");
+    expect(snapshotDir(REC_ABS)).toEqual(REC_BASELINE); // demo/recordings byte-for-byte untouched
   });
   it("prints usage and exits 2 with no arguments", () => {
     const r = spawnSync("node", ["scripts/repair-draft.ts"], { cwd: ROOT, encoding: "utf8" });

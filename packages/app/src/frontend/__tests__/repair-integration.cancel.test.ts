@@ -22,10 +22,13 @@ import {
   type CliIo,
   type FsOps,
 } from "../../../../../scripts/repair-draft.ts";
-import { GOOD, LIVE, MOCK, NOW, fail, makeHarness, reply, seedStart } from "./repair-integration.helpers.js";
+import { GOOD, LIVE, MOCK, NOW, fail, makeHarness, reply, seedStart, snapshotDir } from "./repair-integration.helpers.js";
 
 const ROOT = fileURLToPath(new URL("../../../../../", import.meta.url));
 const RECORDINGS_PATH = "packages/app/src/frontend/demo/recordings";
+// Content baseline taken at module load (independent of git / working-tree state): a subprocess that
+// wrote into the shipped recordings dir would change it.
+const REC_BASELINE = snapshotDir(join(ROOT, RECORDINGS_PATH));
 
 /** isCancelled() that turns true from its n-th call on. Check order per attempt: 1 after prompt build, 2 after provider returns, 3 after parse, 4 after gate. */
 function cancelFromCheck(n: number) {
@@ -209,8 +212,7 @@ describe("10.4 real SIGINT (subprocess)", () => {
     for (let i = 0; i < 50 && alive(pid); i++) await new Promise((r) => setTimeout(r, 50));
     expect(alive(pid)).toBe(false);
     // demo/recordings untouched
-    const git = spawnSync("git", ["status", "--short", RECORDINGS_PATH], { cwd: ROOT, encoding: "utf8" });
-    expect(git.stdout).toBe("");
+    expect(snapshotDir(join(ROOT, RECORDINGS_PATH))).toEqual(REC_BASELINE);
   }, 30_000);
 
   it("SIGTERM is handled the same way", async () => {
@@ -349,7 +351,6 @@ describe("10.4 persistence failure", () => {
     // and as a real subprocess: exit 2, demo/recordings untouched
     const r = spawnSync("node", ["scripts/repair-draft.ts", "cbc", "--mock-provider", f, "--record"], { cwd: ROOT, encoding: "utf8" });
     expect(r.status).toBe(2);
-    const git = spawnSync("git", ["status", "--short", RECORDINGS_PATH], { cwd: ROOT, encoding: "utf8" });
-    expect(git.stdout).toBe("");
+    expect(snapshotDir(join(ROOT, RECORDINGS_PATH))).toEqual(REC_BASELINE);
   });
 });

@@ -266,7 +266,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
   - Ensure all tests pass, ask the user if questions arise.
   - Dependencies: 10.1, 10.2, 10.3, 10.4, 10.5
 
-- [ ] 12. LIVE run against the broken seed (REQUIRES USER/ENV)
+- [x] 12. LIVE run against the broken seed (REQUIRES USER/ENV)
   - **Requires the `claude` CLI authenticated in the user's terminal or Kiro environment.** If it is not available, do not attempt a workaround: mark the spec complete-with-external-dependency, leave this task open, and tell the user. Never fabricate, hand-write, or edit a recording or session file.
   - Run `npm run build -w packages/core && node scripts/repair-draft.ts cbc --record` (use the layout whose broken seed task 8 shows failing the gate). Keep the default 3-attempt bound.
   - Commit the generated `demo/recordings/<layout>-repair<n>.json` and `<layout>-repair-session.json` unedited, whatever the outcome (pass, exhausted, stalled, provider failure). Confirm `liveCallCount` in the session matches the number of real invocations.
