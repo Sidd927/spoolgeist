@@ -165,6 +165,17 @@ export function runValidationGate(input: GateInput): ValidationResult {
         add(`LS-${id}-unit`, `${ex.measurementName} unit changed from ${ex.expectedUnit} to XX`, "P1", "layout-specific",
           replaceSpan(sampleLines, ln, span.start, span.end, "XX"), "refusal");
       }
+    } else {
+      // No expectedUnit: the ENGINE does not pin the unit, so the PATTERN must. Replace the first
+      // non-numeric token after the value with XX. A rule that spells the unit out literally refuses
+      // the altered line; a rule whose unit position is a class (\S+, [^ ]+) or an unchecked group
+      // accepts it, and this case fails. Numeric trailing tokens (a reference range, 'LO - HI') are
+      // not unit positions, so unitless measurements generate no case.
+      const tok = tokenAfter(line, v.provenance.endOffset);
+      if (tok && !/^[0-9.]+$/.test(tok.text) && tok.text !== "-") {
+        add(`LS-${id}-unit-unpinned`, `${ex.measurementName}: text after the value replaced by XX (rule has no expectedUnit)`, "P1", "layout-specific",
+          replaceSpan(sampleLines, ln, tok.start, tok.end, "XX"), "refusal");
+      }
     }
   }
 
@@ -283,6 +294,14 @@ export function outOfRangeLike(printed: string, max: number): string {
   const frac = printed.includes(".") ? printed.split(".")[1]!.length : 0;
   const int = String(Math.floor(Math.abs(max)) * 10 + 9);
   return frac > 0 ? int + "." + "0".repeat(frac) : int;
+}
+
+/** The first whitespace-delimited token at or after `from`, with its span, or null. */
+function tokenAfter(line: string, from: number): { text: string; start: number; end: number } | null {
+  const m = /^ *(\S+)/.exec(line.slice(from));
+  if (!m || m[1] === undefined) return null;
+  const start = from + m[0].length - m[1].length;
+  return { text: m[1], start, end: start + m[1].length };
 }
 
 function unitSpan(ex: Extract, line: string): { start: number; end: number } | null {

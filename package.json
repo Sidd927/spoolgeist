@@ -11,10 +11,12 @@
     "build": "tsc -b packages/core packages/capture && npm run build --workspace=packages/app",
     "test": "tsc -b packages/core packages/capture && vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "typecheck": "tsc -b packages/core packages/capture && npm run typecheck -w packages/app",
+    "typecheck": "tsc -b packages/core packages/capture && npm run typecheck -w packages/app && npm run typecheck:scripts",
     "capture": "tsc -b packages/core packages/capture && node packages/capture/dist/cli.js --rules examples/demo-rules.json",
     "evaluate": "tsc -b packages/core && EVAL_FULL=1 vitest run packages/app/src/frontend/__tests__/evaluation.test.ts",
-    "release-check": "npm run typecheck && npm test && npm run build && npm audit --audit-level=high"
+    "release-check": "npm run typecheck && npm test && npm run build && npm audit --audit-level=high",
+    "typecheck:scripts": "tsc -p tsconfig.scripts.json",
+    "test:honesty": "tsc -b packages/core && vitest run packages/app/src/frontend/__tests__/copy.test.ts packages/app/src/frontend/__tests__/naive.test.ts"
   },
   "devDependencies": {
     "typescript": "^5.8.0",

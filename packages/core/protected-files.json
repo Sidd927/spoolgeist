@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "algorithm": "sha256 over file content, CRLF normalised to LF",
+  "note": "Pinned by scripts/pin-protected-files.mjs. A change to any listed file fails packages/core/src/__tests__/repair-untouched.test.ts. Re-pin only for a deliberate change, in the same commit, with a decision recorded in docs/DECISIONS.md and an entry in `history`.",
+  "history": [
+    {
+      "decision": "D25",
+      "file": "packages/core/src/validation-gate.ts",
+      "sha256AtFeatureBase_e82ab03": "5db23337cb1eb47ccb4ca4880e5a6bdba53720cf0652f874995a1a83905b1452",
+      "change": "Added the LS-<id>-unit-unpinned gate case for extracts without expectedUnit. Rules with expectedUnit receive exactly the same cases as before.",
+      "date": "2026-12-02"
+    }
+  ],
+  "files": {
+    "packages/core/src/decimal.ts": "ff2297ab63915f4a71729dc5a8bc11aee5ff974c6e3b1689dd2ef6b30833759f",
+    "packages/core/src/engine.ts": "712c4c0f94c22d4c69ab45d0588949e9c4a09724a2b7d6d360a4050da440e242",
+    "packages/core/src/expression-runner.ts": "2bdaa95ad8d25f2669f368f5c201f61f3b2307368edecb4190a7935188b13f69",
+    "packages/core/src/ingest.ts": "7da670cffc017ea42ab6da327e17996fee87cc4fae8b6a357fa8addb5e153229",
+    "packages/core/src/onboarding-prompt.ts": "ddb9e0363a377ebcad3e8272093e94772207026e651af64ac2cfa9ff0b0bd4ef",
+    "packages/core/src/rule-hash.ts": "88f9bbc05ecb248f602743c675de121e48473ae56453db26894293b8f809e2a8",
+    "packages/core/src/rule-lifecycle.ts": "7816165507968a93648aa7850f8dde46f6ae4c5fd805ad2e9194f639b28190b4",
+    "packages/core/src/rule-proposal.ts": "cea5646873b1bd75b4a722e1833abc766a7c64258bedd6378659e1cb842f0cc5",
+    "packages/core/src/types.ts": "c9e66a78104abf21a2f98e5f66fc9acce0296a270827f38d4cf2528050e72744",
+    "packages/core/src/validation-gate.ts": "64cda549f380bb0786a66c1daab12e08338dc8e33d520c0b37d74b1f6a03943e"
+  }
+}
