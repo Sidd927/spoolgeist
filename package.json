@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc -b packages/core packages/capture && npm run typecheck -w packages/app",
     "capture": "tsc -b packages/core packages/capture && node packages/capture/dist/cli.js --rules examples/demo-rules.json",
-    "evaluate": "tsc -b packages/core && EVAL_FULL=1 vitest run packages/app/src/frontend/__tests__/evaluation.test.ts"
+    "evaluate": "tsc -b packages/core && EVAL_FULL=1 vitest run packages/app/src/frontend/__tests__/evaluation.test.ts",
+    "release-check": "npm run typecheck && npm test && npm run build && npm audit --audit-level=high"
   },
   "devDependencies": {
     "typescript": "^5.8.0",

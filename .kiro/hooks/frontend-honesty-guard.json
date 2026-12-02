@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Frontend honesty guard",
+      "trigger": "PostFileSave",
+      "matcher": "packages/app/src/frontend/.*\\.tsx$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/runner.mjs honesty-guard npx vitest run packages/app/src/frontend/__tests__/copy.test.ts packages/app/src/frontend/__tests__/naive.test.ts"
+      }
+    }
+  ]
+}
