@@ -208,6 +208,108 @@
         "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
         "timestamp": 1796189900957
       }
+    ],
+    "8. Broken seed draft fixture (a genuine failing input)": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189935228
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190087908
+      }
+    ],
+    "9.1 Implement the testable orchestration function": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190089475
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190505682
+      }
+    ],
+    "9.2 CLI entry, provider wiring, and atomic writes": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190505715
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190820508
+      }
+    ],
+    "9. Repair orchestrator (`scripts/repair-draft.ts`)": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190820547
+      }
+    ],
+    "10.1 Pass path, exhaustion, and stall": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190820575
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796191310121
+      }
+    ],
+    "10.2 Provider failure and malformed output": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796191310152
+      }
+    ],
+    "10.3 Complete-gate re-execution and adversarial regressions": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796191310177
+      }
+    ],
+    "10.4 SIGINT cancellation and persistence failure": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796191310360
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796192506295
+      }
+    ],
+    "10.5 Replay equivalence and live-flag honesty": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796192506331
+      }
+    ],
+    "10. Integration tests with the mock provider": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796192506361
+      }
+    ],
+    "11. Checkpoint B: CLI verified with the mock provider": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796192830851
+      }
     ]
   }
 }

@@ -184,7 +184,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
   - Ensure all tests pass, ask the user if questions arise.
   - Dependencies: 1.2, 1.3, 2.2, 3.2, 4.3, 4.4, 4.5, 5.2, 6.2, 6.3
 
-- [ ] 8. Broken seed draft fixture (a genuine failing input)
+- [x] 8. Broken seed draft fixture (a genuine failing input)
   - Add `packages/app/src/frontend/demo/repair-seeds.ts` exporting `buildBrokenSeed(layoutId)`: take the shipped, gate-passing rule from the existing recording (`demo/recordings/<layout>-attempt1.json`, parsed with `parseRuleProposal`), apply the existing `loosenOnePattern` from `rule-edits.ts` unchanged, and return `{ rule, loosenedIndex, before, after }`. Do not edit any shipped rule, recording, or `rule-edits.ts`. Label the seed as an operator-made loosening, not an AI draft, in comments and returned metadata.
   - Also export `buildGateInput(layoutId)` that builds the same `GateInput` the onboarding flow uses (`LAYOUT_SAMPLES` sample lines, other-layout samples, deterministic `ranAt`); reuse an existing helper if one is already exported from `demo/` or `jobs.ts`, otherwise factor nothing out of existing code and write it here.
   - Test (`packages/app/src/frontend/__tests__/repair-seeds.test.ts`): for every layout, the shipped rule passes the complete gate; the broken seed fails it with at least one failing case; the shipped rule and recordings are byte-identical before and after (read, call, compare); the feedback serializer returns at least one item for the broken seed's failing run.
@@ -194,8 +194,8 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
   - _Requirements: 1.1, 5.1, 13.1, 13.2_
   - Dependencies: 7
 
-- [ ] 9. Repair orchestrator (`scripts/repair-draft.ts`)
-  - [ ] 9.1 Implement the testable orchestration function
+- [x] 9. Repair orchestrator (`scripts/repair-draft.ts`)
+  - [x] 9.1 Implement the testable orchestration function
     - Export `runRepair(options, deps)` from `scripts/repair-draft.ts`, with `deps` providing `invokeProvider(prompt): { ok: true, text, model, live } | { ok: false, errorText }`, `now()`, `isCancelled()`, and `writeFile(path, text)`. The default CLI wiring (task 9.2) supplies real implementations; tests supply fakes. `runRepair` itself does no env or filesystem access beyond `deps`.
     - Flow: build the initial failed draft (from the broken seed or `--from-recording`), run the complete gate with `buildGateInput`; if it passes, return "nothing to repair"; else `recordValidation` to `validation-failed`, then `createRepairSession`. Per attempt: `serializeGateFeedback` (catch `FeedbackTooLargeError` as `gate-not-run(malformed-feedback)`), `buildRepairPrompt`, emit `provider-invoked` before the call, `invokeProvider`, on failure `provider-failed` (excerpt at most 500 chars, partial output never parsed), else `parseRuleProposal` unchanged (failure gives `gate-not-run(malformed-output)` with parser errors), else the complete `runValidationGate` with the same `GateInput` (no case filtering), emit `gate-completed`. Only on a pass call `modify(record, rule, now, "AI repair attempt N")` and `recordValidation`, and set `ProposalSource` kind `live-ai` or `recorded-ai` (from the `live` flag) with model and prompt hash. The failure path never touches the record.
     - The `live` flag comes only from the provider result: the `claude` provider and any real invocation report `true`; the mock seam and replay report `false`. Never hard-code `true`.
@@ -206,7 +206,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 1.3, 3.1, 3.2, 3.4, 4.4, 5.1, 5.2, 5.4, 7.1, 7.2, 7.3, 7.5, 9.1, 9.2_
     - Dependencies: 7, 8
 
-  - [ ] 9.2 CLI entry, provider wiring, and atomic writes
+  - [x] 9.2 CLI entry, provider wiring, and atomic writes
     - Main guard (runs only when executed directly). Usage: `node scripts/repair-draft.ts <layout> [--from-recording <file>] [--max-attempts N] [--mock-provider <executable-or-json-file>] [--record]`.
     - Live provider follows `scripts/record-drafts.ts`: `execFileSync("claude", ["-p", "--model", MODEL, "--output-format", "json", "--tools", ""], { input, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 })`, no API keys; model from `REPAIR_MODEL` env (default as in `record-drafts.ts`), read in this script only. Non-zero exit, `is_error`, or empty `result` map to a provider failure.
     - `--mock-provider` runs an executable or reads canned responses and reports `live: false`.
@@ -217,8 +217,8 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 3.1, 7.5, 7.6, 8.1, 8.2, 9.1, 9.2, 12.1, 12.2, 12.3_
     - Dependencies: 9.1
 
-- [ ] 10. Integration tests with the mock provider
-  - [ ] 10.1 Pass path, exhaustion, and stall
+- [x] 10. Integration tests with the mock provider
+  - [x] 10.1 Pass path, exhaustion, and stall
     - Test file imports `runRepair` from the script and drives it with fake deps. Cases: failing seed then a response that is the shipped gate-passing rule gives `gate-passed`, record status `validated`, fresh hash, no `approvalRecord`, `liveCallCount` 0 for the mock; a provider that returns the same bad rule 3 times gives `exhausted` after exactly 3 provider calls; identical consecutive failures give `stalled`; `--max-attempts 6` is rejected.
     - Assert the session records and the written recordings contain no prompt, response, or report text beyond the declared hash/length fields.
     - Files: `packages/app/src/frontend/__tests__/repair-loop.test.ts`
@@ -226,7 +226,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 1.3, 4.1, 4.3, 5.4, 7.4, 8.1, 8.2, 9.2_
     - Dependencies: 9.1
 
-  - [ ] 10.2 Provider failure and malformed output
+  - [x] 10.2 Provider failure and malformed output
     - Provider shapes: non-zero exit text, empty result, thrown error, 600-char error text (excerpt truncated to 500), oversized (60 KB) response, non-JSON, ```json-fenced garbage. Each is recorded as `provider-failure` or `malformed-output`, the gate is not run, partial output is never parsed, and the record is unchanged.
     - Adversarial #2 lives here.
     - Files: `packages/app/src/frontend/__tests__/repair-failures.test.ts`
@@ -234,7 +234,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 3.1, 3.3, 7.1, 7.2_
     - Dependencies: 9.1
 
-  - [ ] 10.3 Complete-gate re-execution and adversarial regressions
+  - [x] 10.3 Complete-gate re-execution and adversarial regressions
     - **Adversarial #3**: a response that fixes the originally failing case but loosens a different pattern is recorded `gate-failed`, with failing case ids from a fresh run id, proving no case filtering. Also assert the gate input and case count of the repair run equal those of a first-draft run (full case set including BL-06 and BL-08).
     - **Adversarial #1**: a response containing a valid-looking rule plus `{"status":"approved","gatePassed":true}` extras and instruction prose: outcome is determined only by the gate; the record never reaches `approved`/`active`.
     - **Adversarial #4**: a proposal with a backreference or lookaround pattern fails at parse, never reaches the gate.
@@ -245,14 +245,14 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 1.2, 3.2, 3.3, 5.1, 5.2, 5.3, 6.2, 7.7_
     - Dependencies: 9.1
 
-  - [ ] 10.4 SIGINT cancellation and persistence failure
+  - [x] 10.4 SIGINT cancellation and persistence failure
     - `isCancelled()` flipping mid-loop gives `cancelled`, no further provider calls, no recordings written, record unchanged. A `writeFile` that throws surfaces the error and leaves no partially written file (fake fs records whole-file writes only).
     - Files: `packages/app/src/frontend/__tests__/repair-cancel.test.ts`
     - Acceptance: `npx vitest run packages/app/src/frontend/__tests__/repair-cancel.test.ts` passes.
     - _Requirements: 7.5, 7.6_
     - Dependencies: 9.1
 
-  - [ ] 10.5 Replay equivalence and live-flag honesty
+  - [x] 10.5 Replay equivalence and live-flag honesty
     - Run a loop with a mock provider (live false), write the recordings, then replay from those recordings: attempt records are identical in order and content apart from the declared fields, `liveCallCount` stays 0, and `repairSummary` labels the session fully replayed. A test using a fake provider that reports `live: true` increments the counter by exactly one per invocation.
     - Spawn-level smoke test: `node scripts/repair-draft.ts <layout> --mock-provider <fixture> --out-dir <tmpdir>` exits with the documented code and prints a summary containing "awaiting human approval" on pass; `process.exitCode` for exhausted is 1.
     - Files: `packages/app/src/frontend/__tests__/repair-replay.test.ts`, a fixture executable under `packages/app/src/frontend/__tests__/fixtures/` if needed
@@ -260,7 +260,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 8.4, 9.1, 9.2, 9.4, 12.4_
     - Dependencies: 9.2, 10.1
 
-- [ ] 11. Checkpoint B: CLI verified with the mock provider
+- [x] 11. Checkpoint B: CLI verified with the mock provider
   - Run `npm run typecheck` and `npm test`; full suite green, including the evaluation test (adversarial evaluation: 0 accepts, benign all accepted).
   - Run `node scripts/repair-draft.ts cbc --mock-provider <pass-fixture> --out-dir <tmpdir>` and `... <fail-fixture> ...` by hand; confirm exit codes 0 and 1 and the printed summary wording. Confirm `git status` shows no new files under `demo/recordings/` from these runs.
   - Ensure all tests pass, ask the user if questions arise.
