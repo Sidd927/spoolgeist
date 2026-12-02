@@ -32,6 +32,19 @@ jobs:
         with:
           path: packages/app/dist/client
 
+  # Dependency audit as its OWN job: `deploy` needs only `build`, so a newly published advisory on an unrelated
+  # transitive dependency turns this job red and is visible, but cannot block deploying the static demo.
+  # The same check (high severity and above) is part of `npm run release-check`.
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
   deploy:
     if: github.event_name != 'pull_request'
     needs: build

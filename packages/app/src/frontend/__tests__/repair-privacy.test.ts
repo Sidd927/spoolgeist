@@ -270,3 +270,52 @@ describe("the whole repository: no secret is tracked", () => {
     for (const entry of [".env", ".env.*", "spool/", "runtime/"]) expect(gi, entry).toContain(entry);
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Allowlist: committed demonstration artifacts are an EXPLICIT list, not "whatever is in the folder".
+// Pattern matching is not a PII detector; the control for committed recordings is that every file is named here,
+// is checked as synthetic (embedded report lines are shipped synthetic lines), and a new one needs a deliberate edit.
+// ---------------------------------------------------------------------------------------------
+describe("allowlist of committed demonstration artifacts", () => {
+  it("demo/recordings holds exactly the reviewed files", () => {
+    expect(readdirSync(REC_DIR).sort()).toEqual([
+      "bmp-attempt1.json",
+      "cbc-attempt1.json",
+      "cbc-repair-session.json",
+      "cbc-repair1.json",
+      "lipid-attempt1.json",
+    ]);
+  });
+  it("demo/fixtures holds exactly the reviewed files", () => {
+    expect(readdirSync(FIX_DIR).sort()).toEqual(["cbc-broken-seed.json"]);
+  });
+});
+
+describe("failures never print prompt or response contents", () => {
+  const SENTINEL = "SENTINEL-MODEL-RESPONSE-TEXT-" + "7c1e";
+  function run(canned: unknown) {
+    const dir = mkdtempSync(join(tmpdir(), "noecho-"));
+    const f = join(dir, "c.json");
+    writeFileSync(f, JSON.stringify(canned));
+    return spawnSync("node", ["scripts/repair-draft.ts", "cbc", "--mock-provider", f, "--out-dir", join(dir, "o"), "--max-attempts", "2"], { cwd: ROOT, encoding: "utf8" });
+  }
+  it("a malformed model response is not echoed to stdout or stderr", () => {
+    const r = run([{ text: `${SENTINEL} this is not a rule` }, { text: `{"layoutId": "${SENTINEL}"}` }]);
+    expect(r.status).toBe(1);
+    expect(r.stdout + r.stderr).not.toContain(SENTINEL);
+  });
+  it("a provider error is reported by reason code, and sample report lines never appear in stdout/stderr", () => {
+    const r = run([{ error: `boom ${SENTINEL}` }, { error: "again" }]);
+    expect(r.status).toBe(1);
+    const shown = r.stdout + r.stderr;
+    expect(shown).not.toContain(SENTINEL);
+    for (const l of LAYOUT_SAMPLES.cbc.lines) if (l.trim().length > 12) expect(shown.includes(l), l).toBe(false);
+  });
+  it("the review tool prints rule patterns (synthetic) but never the recording's prompt text", () => {
+    const r = spawnSync("node", ["scripts/review-repair.ts", "packages/app/src/frontend/demo/recordings/cbc-repair1.json", "--review-only"], { cwd: ROOT, encoding: "utf8" });
+    expect(r.status).toBe(0);
+    const prompt = (JSON.parse(readFileSync(join(REC_DIR, "cbc-repair1.json"), "utf8")) as { prompt: string }).prompt;
+    expect(r.stdout).not.toContain(prompt.slice(0, 80));
+    for (const l of LAYOUT_SAMPLES.cbc.lines) if (/PATIENT ID/.test(l)) expect(r.stdout.includes(l)).toBe(false);
+  });
+});
