@@ -44,6 +44,16 @@ own path, so hooks work regardless of the shell's working directory.
 | `UserPromptSubmit` output reaches the agent | **not observed** | Status files existed throughout, yet no "Hooks: N check(s) passed" text ever appeared in the agent's context. The forwarding may not be active in this harness. |
 | The honesty hook tests a fresh core | verified (by design change D28) | it runs `npm run test:honesty` |
 
+### Per-hook evidence (observed only)
+| Hook | Configuration verified | IDE triggered | Success path | Failure path |
+|---|---|---|---|---|
+| Core safety regression check (PostFileSave, core `.ts`) | yes: JSON valid, matcher and command run | **not observed** (no `via=hook-stdin` row) | yes, through the runner by hand (`via=direct`; core suite passes) | yes, by hand: a deliberately failing test gave exit 1 and a FAILED status with detail |
+| Frontend honesty guard (PostFileSave, frontend `.tsx`) | yes | **not observed** | yes, through the runner by hand (2 Dec 2026) | yes, by hand (2 Dec 2026): a banned phrase injected into a rendered string in `HowItWorks.tsx` made `copy.test.ts` fail, runner exit 1, `FAILED` recorded; change reverted, tree clean. An unrendered export did **not** trip it, because the tests check rendered output only |
+| Pending hook-failure report (UserPromptSubmit) | yes | **not observed**: no hook text has ever reached the agent's context | yes, reporter tested in isolation | yes, reporter prints a failure and clears it on a later pass (isolation tests only) |
+| Release readiness check (PostTaskExec) | yes | **circumstantial only** (a `release-check` write coincided with a task completion; that runner did not record provenance) | yes, by hand: typecheck, tests, build, audit | not exercised end to end |
+
+Nothing in this table claims an IDE-fired run. Update the "IDE triggered" column only after `node scripts/hooks/evidence.mjs` shows `via=hook-stdin` for that hook.
+
 ### How to verify the three unobserved behaviours in the IDE (action A8)
 Do these in the Kiro editor yourself. Nothing here is committed.
 1. **PostFileSave, harmless.** Open `packages/core/src/index.ts`, add a blank line at the end, save (⌘S). Wait about 15 seconds. Run `node scripts/hooks/evidence.mjs`. Expected: a `core-safety` row with a new time and `via=hook-stdin keys=[…]`. If it shows `via=direct` or the time did not change, the hook did not fire from the editor. Undo the edit and save again.
