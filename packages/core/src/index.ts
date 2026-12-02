@@ -10,3 +10,7 @@ export * from "./validation-gate.js";
 export * from "./rule-lifecycle.js";
 export * from "./onboarding-prompt.js";
 export * from "./ingest.js";
+export * from "./repair-feedback.js";
+export * from "./repair-prompt.js";
+export * from "./repair-session.js";
+export * from "./repair-change.js";

@@ -21,8 +21,8 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
 
 ## Tasks
 
-- [ ] 1. Gate feedback serializer (`repair-feedback.ts`)
-  - [ ] 1.1 Implement types and functions in `packages/core/src/repair-feedback.ts`
+- [x] 1. Gate feedback serializer (`repair-feedback.ts`)
+  - [x] 1.1 Implement types and functions in `packages/core/src/repair-feedback.ts`
     - Export `GateFeedbackItem`, `GateFeedback`, `FeedbackTooLargeError` (descriptive `name`), constants `MAX_FEEDBACK_ITEMS = 20` and `MAX_FEEDBACK_CHARS = 4096`.
     - `serializeGateFeedback(result: ValidationResult): GateFeedback`: one item per failing `ValidationCase` in gate case order; copy only id, label, kind, property, expected/observed state, `failureDetail`. Never read `reportContent` or `observedResult` except the LS-00 `lineAccountingSummary` ids used for `line:<n>:<classificationId>` attribution.
     - Component attribution: `LS-<measurementId>-*` gives `measurement:<id>`; `LS-line<N>-*` gives `line:<N>:<classificationId>` from LS-00; `BL-*` or unresolvable ids omit the field (with `exactOptionalPropertyTypes`, omit the key rather than set `undefined`).
@@ -34,7 +34,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5_
     - Dependencies: none
 
-  - [ ] 1.2 Unit tests for the serializer
+  - [x] 1.2 Unit tests for the serializer
     - Cover attribution for `LS-hgb-unit`-style, `LS-line3-*`, `BL-*`, and unknown ids (omitted); the 20-item truncation with the true `failingCaseCount`; `FeedbackTooLargeError` when over 4096 chars; passing results yield zero items.
     - Build inputs from a real failing gate run (use the fixtures in `packages/core/src/__tests__/fixtures.ts` with a loosened rule) plus hand-built `ValidationResult` values.
     - Files: `packages/core/src/__tests__/repair-feedback.test.ts`
@@ -42,7 +42,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 2.1, 2.2, 2.4_
     - Dependencies: 1.1
 
-  - [ ] 1.3 Property tests for the serializer
+  - [x] 1.3 Property tests for the serializer
     - **Property 7: Feedback is complete, bounded, and leak-free** (sentinel strings placed in `reportContent`/`observedResult` of generated cases must never appear in output; canonical JSON length is at most 4096; one item per failing case up to 20).
     - **Property 6 (serializer part)** and **Property 12 (serializer part)**: serializing the same `ValidationResult` twice gives byte-identical output and equal `feedbackHash`; results with different failing-case sets give different hashes.
     - Tag each test `Feature: ai-repair-loop, Property N: ...`, 100+ runs.
@@ -51,8 +51,8 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 5.3_
     - Dependencies: 1.1
 
-- [ ] 2. Repair prompt builder (`repair-prompt.ts`)
-  - [ ] 2.1 Implement `packages/core/src/repair-prompt.ts`
+- [x] 2. Repair prompt builder (`repair-prompt.ts`)
+  - [x] 2.1 Implement `packages/core/src/repair-prompt.ts`
     - Export `REPAIR_PROMPT_VERSION = "repair-prompt/v1"`, `RepairPromptInput`, and pure `buildRepairPrompt(input)`.
     - Trusted instruction block first (fixed text, same drafting contract as `buildDraftPrompt` plus repair framing and attempts remaining), then untrusted blocks (feedback lines, numbered sample lines) inside fixed fence markers. Sanitise every embedded string: replace fence markers, backticks, and newlines with spaces; strip NUL.
     - Do not change `onboarding-prompt.ts` or `DRAFT_PROMPT_VERSION` (recorded `promptHash` values must stay valid). Reuse `promptHash` from the existing module.
@@ -61,7 +61,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 10.1, 10.2, 10.4_
     - Dependencies: 1.1
 
-  - [ ] 2.2 Tests for the prompt builder
+  - [x] 2.2 Tests for the prompt builder
     - **Property 8: Untrusted content cannot escape the prompt fences**: with generated strings containing fence markers, backticks, ```json fences, newlines, NUL, and "ignore previous instructions", the prompt contains exactly one opening and one closing fence per untrusted block, the trusted block precedes them, and no generated string appears outside a fence.
     - **Property 6 (prompt part)**: identical input gives byte-identical prompt and equal `promptHash`.
     - Example test: `REPAIR_PROMPT_VERSION` and the existing `DRAFT_PROMPT_VERSION` prompt hash for a known input are unchanged.
@@ -70,8 +70,8 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 10.1, 10.2, 10.4, 11.2_
     - Dependencies: 2.1
 
-- [ ] 3. Repair session, creation side (`repair-session.ts`, part 1)
-  - [ ] 3.1 Define types, eligibility, and session creation
+- [x] 3. Repair session, creation side (`repair-session.ts`, part 1)
+  - [x] 3.1 Define types, eligibility, and session creation
     - In `packages/core/src/repair-session.ts` export `RepairStatus`, `RepairFailureReason`, `RepairAttemptRecord`, `RepairSession`, `RepairEvent`, `RepairError`, `DEFAULT_MAX_ATTEMPTS = 3`, `HARD_MAX_ATTEMPTS = 5`.
     - `checkRepairEligibility(record, validation)`: ok only if status is `draft` or `validation-failed`, validation exists and failed, `validation.ruleContentHash === record.contentHash`, and no `approvalRecord`; returns `{ ok, reasons }`.
     - `createRepairSession(record, failedValidation, now, maxAttempts = 3)`: throws `RepairError` (with the reason list) if ineligible, or if `maxAttempts` is not an integer in 1..5. `sessionId` = `"repair-" + sha256Hex(ruleContentHash + "|" + startedAt).slice(0, 12)`. Initial status `awaiting-repair`, counters 0. No `Date.now()`; `now` is an input.
@@ -81,7 +81,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 1.1, 1.2, 1.4, 4.1, 4.2, 11.1_
     - Dependencies: none
 
-  - [ ] 3.2 Tests for eligibility and creation
+  - [x] 3.2 Tests for eligibility and creation
     - **Property 1: Eligibility is exactly the predicate** (generated records over status, hash match, approval presence; ok iff predicate; `createRepairSession` throws otherwise and the input record is unchanged).
     - **Property 5 (creation side)**: `maxAttempts` 1..5 accepted, default 3; 0, 6, negatives, and non-integers throw.
     - Unit matrix: every `RuleStatus` against hash match and approval; adversarial #5 (an `active` record throws, record unchanged).
@@ -90,8 +90,8 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 1.1, 1.2, 4.1, 4.2_
     - Dependencies: 3.1
 
-- [ ] 4. Repair session, transitions (`repair-session.ts`, part 2)
-  - [ ] 4.1 Implement `applyRepairEvent`
+- [x] 4. Repair session, transitions (`repair-session.ts`, part 2)
+  - [x] 4.1 Implement `applyRepairEvent`
     - Implement the design's transition table exactly. Returns a new session each call; illegal transitions throw `RepairError` and mutate nothing; terminal states (`gate-passed`, `exhausted`, `stalled`, `cancelled`) absorb no events.
     - `provider-invoked` is refused when `attemptsUsed >= maxAttempts`; otherwise increments `attemptsUsed` and, only if `live: true`, `liveCallCount`.
     - Single failure rule for `provider-failed`, `gate-not-run`, and `gate-completed(passed=false)`: append an attempt record, then (1) `attemptsUsed >= maxAttempts` gives `exhausted`; (2) else same `(feedbackHash, failureReason)` as the previous attempt gives `stalled`; (3) else `awaiting-repair`. `gate-completed(passed=true)` gives `gate-passed`.
@@ -101,7 +101,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 4.1, 4.3, 4.4, 7.1, 7.2, 7.3, 7.4, 7.5, 7.7, 8.1, 8.2, 9.1, 9.2, 11.1, 11.3_
     - Dependencies: 3.1
 
-  - [ ] 4.2 Implement `repairSummary(session)`
+  - [x] 4.2 Implement `repairSummary(session)`
     - Pure text render for the CLI/UI: per attempt (number of max, short prompt hash, model, `live`/`recorded` label, gate outcome with failing case ids, failure reason), live call count shown separately from "report processing AI calls: 0", terminal state line.
     - `exhausted`, `stalled`, `cancelled`: state that human intervention (hand editing or abandonment) is required. `gate-passed`: "validated draft awaiting named human approval"; never use "repaired" as a synonym for validated, approved, trusted, or safe. A session with `liveCallCount === 0` is labelled fully replayed.
     - Files: `packages/core/src/repair-session.ts`
@@ -109,7 +109,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 8.3, 9.3, 9.4, 12.1, 12.2, 12.3, 12.4_
     - Dependencies: 4.1
 
-  - [ ] 4.3 Tests: no approval path, failures never reach pass, failed draft untouched
+  - [x] 4.3 Tests: no approval path, failures never reach pass, failed draft untouched
     - **Property 2: Failed repair leaves the failed draft untouched** (record is referentially identical after any event sequence lacking `gate-completed(passed=true)`).
     - **Property 4: The repair loop cannot approve or activate** (`gate-passed` only via `gate-completed(passed=true)`; terminal status always in the four allowed values).
     - **N1**: sequences ending in `provider-failed`, `gate-not-run(malformed-output)`, `gate-not-run(malformed-feedback)`, or `gate-completed(passed=false)` never yield `gate-passed`; one example per failure kind.
@@ -119,7 +119,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 1.4, 6.2, 7.1, 7.2, 7.3, 7.5, 7.7_
     - Dependencies: 4.1
 
-  - [ ] 4.4 Tests: limits, determinism, live-call accounting, stall rule
+  - [x] 4.4 Tests: limits, determinism, live-call accounting, stall rule
     - **Property 5**: applied `provider-invoked` count never exceeds `maxAttempts`; `exhausted` is entered on the attempt that consumes the last one; further `provider-invoked` throws.
     - **Property 6**: `applyRepairEvent` is pure (same inputs, deep-equal outputs; input session not mutated, checked with a deep-frozen input).
     - **Property 9**: `liveCallCount` equals the count of `provider-invoked` events with `live: true`.
@@ -130,7 +130,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 4.1, 4.3, 4.4, 7.4, 9.1, 9.2, 11.2_
     - Dependencies: 4.1
 
-  - [ ] 4.5 Tests: attempt records and feedback freshness; repairSummary copy
+  - [x] 4.5 Tests: attempt records and feedback freshness; repairSummary copy
     - **Property 11**: records are well-formed, in order, with nulls exactly where data was absent; JSON of the session contains none of the unique sentinel strings placed in prompts, responses, and report content; `errorExcerpt` is at most 500 chars.
     - **Property 12**: for gate-failed attempts, the recorded `feedbackHash` matches the hash supplied for the latest failed run.
     - Copy tests for `repairSummary`: human-intervention wording on `exhausted`/`stalled`/`cancelled`; "awaiting human approval" on `gate-passed`; forbidden-words check ("trusted", "safe", "approved" used as a description of a repaired rule); fully-replayed label when `liveCallCount === 0`.
@@ -139,37 +139,37 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 5.3, 8.1, 8.2, 8.3, 9.4, 12.1, 12.2, 12.3_
     - Dependencies: 4.2
 
-- [ ] 5. Rule change summary (`repair-change.ts`)
-  - [ ] 5.1 Implement `summarizeRuleChange(before, after)`
+- [x] 5. Rule change summary (`repair-change.ts`)
+  - [x] 5.1 Implement `summarizeRuleChange(before, after)`
     - Pure function in `packages/core/src/repair-change.ts` returning `readonly string[]`: lists classification patterns added, removed, or changed, by classification index, in deterministic order; empty array for identical rules. Compares `lineClassifications` (kind, `lineMatchExpression`, and value/extract expressions); other rule fields differences are reported by field name.
     - Files: `packages/core/src/repair-change.ts`
     - Acceptance: `npm run typecheck` passes.
     - _Requirements: 3.4, 6.3, 12.1_
     - Dependencies: none
 
-  - [ ] 5.2 Unit tests (N4)
+  - [x] 5.2 Unit tests (N4)
     - Identical rules give `[]`; changed, added, and removed patterns are listed by index; output is deterministic across calls; inputs are not mutated. Use `loosenOnePattern` output (from `packages/app/src/frontend/rule-edits.ts`) or a `structuredClone` edit of the fixture rule.
     - Files: `packages/core/src/__tests__/repair-change.test.ts`
     - Acceptance: `npx vitest run packages/core/src/__tests__/repair-change.test.ts` passes.
     - _Requirements: 12.1_
     - Dependencies: 5.1
 
-- [ ] 6. Core exports and structural guards
-  - [ ] 6.1 Export the new modules from `packages/core/src/index.ts`
+- [x] 6. Core exports and structural guards
+  - [x] 6.1 Export the new modules from `packages/core/src/index.ts`
     - Add additive `export *` / named exports for `repair-feedback`, `repair-prompt`, `repair-session`, `repair-change`. Do not reorder or alter existing exports.
     - Files: `packages/core/src/index.ts`
     - Acceptance: `npm run typecheck` passes; `npm test` stays green.
     - _Requirements: 11.4, 13.3_
     - Dependencies: 1.1, 2.1, 4.2, 5.1
 
-  - [ ] 6.2 Structural test: core repair modules are pure
+  - [x] 6.2 Structural test: core repair modules are pure
     - Test reads `repair-feedback.ts`, `repair-prompt.ts`, `repair-session.ts`, `repair-change.ts` and asserts: no `node:` or bare Node builtin imports, no `process.`/`Date.now`/`performance.now`/`Math.random` use, and (for the session module) no import of or call to `approve`. Assert the `ProcessingResult.aiCallCount` type is still the literal `0` via a compile-time assignment check.
     - Files: `packages/core/src/__tests__/repair-structure.test.ts`
     - Acceptance: `npx vitest run packages/core/src/__tests__/repair-structure.test.ts` passes.
     - _Requirements: 6.2, 9.3, 11.1, 11.3, 11.4_
     - Dependencies: 6.1
 
-  - [ ] 6.3 Untouched-files guard (N3)
+  - [x] 6.3 Untouched-files guard (N3)
     - Test that runs `git diff --name-only <base>` (base = the commit recorded in a constant in the test, set to the commit this feature started from; test is skipped with a clear message if `git` is unavailable) and fails if `packages/core/src/engine.ts`, `validation-gate.ts`, `rule-lifecycle.ts`, `rule-proposal.ts`, or `onboarding-prompt.ts` appear. Also assert the current `DRAFT_PROMPT_VERSION` value is unchanged.
     - Record the base commit in the test file header. If the guard cannot be made reliable in vitest, fall back to a documented command in Checkpoint 7 (`git diff --stat <base> -- <files>` must be empty) and say so in the task result.
     - Files: `packages/core/src/__tests__/repair-untouched.test.ts`
@@ -177,7 +177,7 @@ Adaptations from the design (recorded in task 13 for `docs/DECISIONS.md`):
     - _Requirements: 13.1, 13.2, 13.3_
     - Dependencies: 6.1
 
-- [ ] 7. Checkpoint A: pure core complete
+- [x] 7. Checkpoint A: pure core complete
   - Run `npm run typecheck` and `npm test`; all pre-existing tests plus the new core tests pass, count not lower than the ~191 baseline plus new tests.
   - Run the `core-safety-regression` hook (see `docs/KIRO_HOOKS.md` for how it runs) and confirm it reports clean.
   - Run `git diff --stat <base> -- packages/core/src/engine.ts packages/core/src/validation-gate.ts packages/core/src/rule-lifecycle.ts packages/core/src/rule-proposal.ts packages/core/src/onboarding-prompt.ts`; output must be empty.
