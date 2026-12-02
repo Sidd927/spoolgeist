@@ -56,7 +56,7 @@ We wanted to resurrect the printer port without inheriting that failure: a syste
    - It quarantines oversized, idle or undecodable jobs.
    - It checks each job with the approved rules and prints the verdict, always with `AI calls: 0`.
 
-**Try it in 3 minutes:**
+**Try it in 3 minutes** (or read [docs/JUDGE_GUIDE.md](docs/JUDGE_GUIDE.md), which also covers the local repair, review and print-port demos with no credentials):
 - The live overview applies the *same approved rule* two ways to a tampered printout you can edit. A search-based extractor "reports success: 4 values". Spoolgeist refuses line 9.
 - Below that, press **Loosen one pattern** and watch the real gate catch the weakened rule.
 - Then take the guided demo: refusal, provenance, an unknown layout, teaching it (recorded AI draft, then the gate, then your approval), and the next patient read with zero AI.

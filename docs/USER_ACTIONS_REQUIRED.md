@@ -1,6 +1,6 @@
 # Actions only you can take
 
-**Last updated:** 2 Dec 2026 (Kiro session). Branch `redesign/product-experience`; nothing is pushed, merged or deployed.
+**Last updated:** 2 Dec 2026, 15:30 IST (Kiro session). Branch `redesign/product-experience`; nothing is pushed, merged or deployed.
 
 **Deadline:** submissions close **Fri 4 Dec 2026, 2:00 PM PT** (Sat 5 Dec, 03:30 IST). There are no extensions.
 
@@ -8,13 +8,44 @@
 
 Items are ordered by urgency. "Blocks" says what cannot happen until the item is done.
 
-## Priority order now (exact steps)
-1. **Hook evidence in the IDE (about 10 minutes).** Open `packages/core/src/index.ts` in Kiro, add a blank line, save, wait 15 seconds, run `node scripts/hooks/evidence.mjs`. A `core-safety` row with `via=hook-stdin` is the proof; `via=direct` means it did not fire. Undo the edit. Then the other two checks in [KIRO_HOOKS.md](KIRO_HOOKS.md). Keep a screenshot. **Until you see `via=hook-stdin`, write nothing that says the hooks fire in the IDE.**
-2. **Try the approval experience yourself (5 minutes).** In a terminal: `npm run review:demo` (shows the review, approves nothing). To approve, run `node scripts/review-repair.ts` as shown in [AI_REPAIR_LOOP.md](AI_REPAIR_LOOP.md), typing your own name; output goes to a new file, never the input.
-3. **Approve merge and deploy** of `redesign/product-experience` (A3). Say "merge and deploy" only after the review. Judging access must hold through 29 Jan 2027 (A7).
-4. **Record the video** (A4), under 3 minutes, showing only what you observed.
-5. **Publish the blog and the social post** (A6), after editing; both drafts are now free of placeholders but are in my wording.
-6. **Submit on Devpost** (A5) by Fri 4 Dec 2026, 2:00 PM PT, with the Video field filled (it still holds a `⟦FILL⟧`). Re-read the Official Rules yourself: I could confirm the dates and the "started on or after 30 Oct" eligibility (this repo's first commit is 22 Nov), but the rules page refused my fetch, so I could not re-read the remaining requirements and bonus conditions.
+## Deadline
+**Fri 4 Dec 2026, 2:00 PM PST = 22:00 UTC = Sat 5 Dec, 03:30 IST.** No extension is assumed. Aim to submit by **Thu 3 Dec evening IST**.
+
+## Requires you (in this order)
+1. **Merge and deploy first (blocks everything else).** The live site and `main` still hold the earlier build, and `main` has no steering, hooks or `ai-repair-loop` spec in `/.kiro`. Judges see `main`. Review `redesign/product-experience`, then tell me exactly "merge and deploy" (I will not do it unprompted). After the deploy, confirm on the live overview page that "Loosen one pattern" exists, and run the judge-guide paths once.
+2. **Hook evidence in the IDE (about 10 minutes, do it before merging so the evidence file is in the commit).** All four hooks, in Kiro itself:
+   1. Open `packages/core/src/index.ts`, add a blank line, **save with ⌘S**, wait 15 s.
+   2. Open `packages/app/src/frontend/views/HowItWorks.tsx`, add a trailing space in text only, save, wait 15 s. Undo and save again.
+   3. Send me any chat message (this exercises the UserPromptSubmit reporter).
+   4. Complete any one spec task from Kiro's task view (PostTaskExec).
+   5. Run `node scripts/hooks/evidence.mjs` and paste me the output. A row is proven only if it shows `via=hook-stdin`. Revert the edits (`git checkout -- packages`). Details and the failure-path probe: [KIRO_HOOKS.md](KIRO_HOOKS.md).
+   If a row stays `via=direct` or unchanged, tell me and I will investigate; the write-up already says "configured, not observed".
+3. **Run the review CLI as the human (5 minutes).** In an interactive terminal: `npm run review:demo` to read it, then `node scripts/review-repair.ts packages/app/src/frontend/demo/recordings/cbc-repair1.json --out /tmp/spoolgeist-approved.json` and type your own answers. I will not type approvals for you. Tell me if anything is unclear to a first-time reader.
+4. **Record the video** (under 3:00, public on YouTube, English or subtitled, no copyrighted music). Follow [DEMO_SCRIPT.md](DEMO_SCRIPT.md). Record on the deployed build.
+5. **Publish the blog and the social post** on public third-party platforms, only after you have edited them. I have not published anything.
+6. **Devpost submission.** Fill in the Video URL (the only remaining `⟦FILL⟧`), paste [SUBMISSION_DRAFT.md](SUBMISSION_DRAFT.md), and make your own eligibility confirmations below. **Re-read the Official Rules page in your browser**: it returned HTTP 403 to my fetches, so I could not read it myself.
+
+## Can be done by me, on request or already done
+- Done: technical re-verification, judge guide, video script, CI changes, documentation and disclosure audit (see [EXECUTION_TRACKER.md](EXECUTION_TRACKER.md)).
+- On request after you approve: merge, push and deploy; a final post-deploy smoke check; trimming the video script after your first take.
+- Not mine to do: hook firing evidence, approvals, recording, publishing, submitting, eligibility declarations.
+
+## Eligibility checklist
+| Item | Status | Basis |
+|---|---|---|
+| Deadline 4 Dec 2026, 2:00 PM PT | **verified** | Devpost rules page, via search snippet |
+| Project built during 30 Oct to 4 Dec | **verified** | First commit 22 Nov 2026. The earlier research repository (21 to 22 Nov) is also inside the period and is disclosed in [PRIOR_WORK.md](../PRIOR_WORK.md) |
+| Resurrection category | your choice | Fit: legacy print-only systems revived with a safe integration |
+| Public GitHub repository | **verified reachable** (HTTP 200 anonymously) | the repo URL in the submission |
+| Visible open-source license | **verified** | `LICENSE` (MIT) in the repository root. Confirm GitHub shows it on the repo page |
+| `/.kiro` at the repository root, not ignored | **verified on the branch**; **not yet on `main`** | `.gitignore` states it is never ignored; merge needed |
+| Working application URL | **live but stale** | serves the earlier build until you deploy |
+| Demo video under 3 minutes, public on YouTube | **yours to do** | Under-3-minute and judges-need-not-watch-further come from a 2025 write-up of the rules; re-check 2026 |
+| Kiro usage write-up | drafted | [SUBMISSION_DRAFT.md](SUBMISSION_DRAFT.md); reports hooks as not IDE-observed |
+| Blog Prize, Social Blitz | optional, yours to publish | requirements as in the drafts; re-check on the rules page |
+| Best Student Project | **unknown: only you can say** | needs every team member to be a student. I have claimed nothing |
+| Ghost of Kiroween Past, Best Startup, Kiro Crew apps | **do not claim** unless they are true for you | no evidence in this repository |
+| Judging access through 29 Jan 2027 | your responsibility | do not push breaking changes to `main` or disable Pages |
 
 ## A1. Kiro credits: REDEEMED (2 Dec, confirmed by you). Nothing further needed
 - **Status:** request made. Credits usually arrive within 48 business hours. When the code arrives, redeem it at app.kiro.dev and check the usage dashboard for the "kiroween" prefix. Then start A2 straight away.

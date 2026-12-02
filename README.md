@@ -20,6 +20,8 @@ On the three synthetic layouts, with their real AI-drafted and approved rules, t
 
 The run is reproducible in about 10 seconds, and CI enforces the zero on every commit. Method and limits: [docs/EVALUATION.md](docs/EVALUATION.md). All data is synthetic, so this says nothing about real printouts.
 
+> **Judges:** start with [docs/JUDGE_GUIDE.md](docs/JUDGE_GUIDE.md). It separates what runs in the browser, what runs locally, what is recorded or replayed, and what is not built.
+
 ## What to try (3 minutes)
 1. **Overview.** The first screen runs the same approved rule two ways on a tampered synthetic printout: a search-based extractor "succeeds" with 13.5, while Spoolgeist refuses and marks line 9. Switch between "As printed", "Two words added" and "Write your own" (try `13,5` or `1.35`).
 2. **Further down the overview, "Loosen one pattern".** The real validation gate runs in your browser on the recorded AI draft. One red cell shows the exact attack the loosened pattern lets through.

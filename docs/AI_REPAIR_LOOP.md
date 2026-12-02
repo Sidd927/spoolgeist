@@ -51,7 +51,7 @@ node scripts/review-repair.ts <repair-recording.json> --rules <rules.json> --out
 The second form needs an interactive terminal. It asks you to type the warning count, your full name and the first 12 characters of the content hash, then writes `<new-rules.json>` and `<new-rules.json>.audit.json`. `--out` must differ from `--rules`; the input is never overwritten. No flag can supply the answers.
 
 ## Limits, stated plainly
-- One layout (CBC), one seed, **one live run**. The held-out result is evidence under one generator, not a proof.
+- One layout (CBC), one seed, **one live run, repaired on the first attempt** (one call). That is evidence the loop can work, not evidence that multi-attempt live repair is reliable. Retries, the attempt cap, feedback hashes, malformed output, provider failure and cancellation are tested with a **mock provider**, not with a live model. The held-out result is evidence under one generator, not a proof.
 - The gate is necessary, not sufficient. A repaired rule can pass it while being broader than needed, as the live run showed. The human approval step, with the change summary, is the control.
 - The summary's warnings are heuristic. No warning does not mean safe.
 - The `claude --version` pre-check cannot verify authentication; an unauthenticated CLI fails later as a recorded provider failure.

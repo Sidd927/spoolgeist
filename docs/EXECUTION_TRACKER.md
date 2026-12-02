@@ -80,3 +80,16 @@ Spec: `.kiro/specs/golden-path-application/tasks.md` (Kiro; checkboxes are left 
 
 **Clean-checkout verification (fresh depth-1 clone of the branch at `f85e71b`, Node 22.23.5):** `npm ci` 0; typecheck 0; `npm test` 48 files, **1,117 passed, 1 skipped**; build 0; `npm audit --audit-level=high` 0 vulnerabilities. `EVAL_FULL=1` evaluation: 4 passed and `docs/EVALUATION.md` byte-identical. Manifest guard: 9 passed. Skipped test: the evaluation report writer without `EVAL_FULL`. Built bundle: no `ANTHROPIC`, `REPAIR_MODEL` or `sk-ant`; the string `claude -p` appears only as recording provenance text.
 
+## Competition closeout, 2 Dec 2026 (Kiro)
+| Item | Outcome |
+|---|---|
+| Baseline | branch `redesign/product-experience`, tree clean, 28 commits ahead of `origin/main` (`5cad312`) at the start |
+| **Live site and `main`** | **Both still hold the earlier build.** The live bundle has no redesign strings; `main`'s `.kiro` has only the original spec (no steering, hooks or `ai-repair-loop`). Merge and deploy are required before submission. |
+| Hooks | still no `via=hook-stdin` row; Kiro logs hold no hook lines; see [KIRO_HOOKS.md](KIRO_HOOKS.md) |
+| Review CLI | `npm run review:demo` verified read-only; with no TTY an approval attempt exits 2 and writes nothing; the 37 approval tests pass |
+| Held-out repaired-rule evaluation | **reproduced**: 8,977 unsafe, 0 accepted (6,018 under search semantics); 3,000 of 3,000 benign accepted |
+| TCP 9100 listener | real run over TCP with synthetic files: accepted, refused, needs-review, unknown layout and non-UTF-8 quarantine all observed; `AI calls: 0` on every job |
+| Secret scan of tracked files | only the deliberate fake key in the privacy test and a prose mention |
+| CI | D42 (runtime audit blocks deploy), D43 (evaluation drift fails the build) |
+| Added | [JUDGE_GUIDE.md](JUDGE_GUIDE.md); rewritten [DEMO_SCRIPT.md](DEMO_SCRIPT.md) |
+

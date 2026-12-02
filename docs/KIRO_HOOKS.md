@@ -60,3 +60,10 @@ Do these in the Kiro editor yourself. Nothing here is committed.
 2. **UserPromptSubmit failure report, real.** Create `packages/core/src/__tests__/zz-hook-probe.test.ts` containing `import { it, expect } from "vitest"; it("hook probe", () => { expect(1).toBe(2); });` and save. The core hook should run and record `FAILED`. Then send any message to the agent in chat, for example "what did the hook report?". Expected: the agent sees "HOOK CHECK FAILED: core-safety" with the vitest output. Then **delete the probe file**, save any core file again so the check re-runs and passes, and send one more message to confirm the failure is gone. Do not commit the probe file.
 3. **PostTaskExec.** Mark any spec task complete from Kiro's task view and run `node scripts/hooks/evidence.mjs`. Expected: `release-check` with a new time and `via=hook-stdin`.
 Keep a screenshot or a short recording, and the output of `node scripts/hooks/evidence.mjs`. Report any row that stays `via=direct`; do not claim a hook that did not fire.
+
+## Closeout check (2 Dec 2026, 15:10 IST)
+- `node scripts/hooks/evidence.mjs` still shows **no `via=hook-stdin` row**. No hook has been observed firing from the Kiro IDE.
+- The four hook files match Kiro's documented `version: v1` format (trigger, optional matcher, `command` action). A configuration error is therefore not the evident cause; the hooks simply have not been exercised by a user editor save, prompt or task completion in a way we have observed.
+- Kiro's own logs for this session and the 27 Nov session (`~/Library/Application Support/Kiro/logs`) contain **no hook-subsystem lines at all**, whether hooks fired or not. They cannot confirm or deny a firing, so they are not evidence either way.
+- Do not describe the hooks as "firing in the IDE" until a `via=hook-stdin` row exists. Until then they are **configured, command-verified and failure-path-tested by hand**.
+
