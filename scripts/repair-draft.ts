@@ -87,6 +87,80 @@ export type ProviderResult =
   | { ok: true; text: string; model?: string }
   | { ok: false; errorText: string; model?: string };
 
+// ---------------------------------------------------------------------------
+// Privacy and secret hygiene (release hardening). The repair prompt is sent to an EXTERNAL model in a live run and
+// recordings are written into tracked files, so only labelled synthetic samples may ever reach either, and no secret
+// may ever be stored. Core is untouched; this is the CLI layer's responsibility.
+// ---------------------------------------------------------------------------
+
+/** Thrown, before any prompt is built or sent, when a sample report is not labelled synthetic. */
+export class SyntheticDataError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SyntheticDataError";
+  }
+}
+
+const SYNTHETIC_MARKER_RE = /\bSYNTHETIC\b[^\n]*\bDATA\b/i;
+const ID_VALUE_RE = /\b(?:PATIENT ID|ACCT#|MRN)\s*[:#]?\s*([A-Za-z0-9-]+)/gi;
+const PERSONAL_PATTERNS: readonly RegExp[] = [
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/, // e-mail address
+  /\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b/, // phone number
+  /\b\d{3}-\d{2}-\d{4}\b/, // US social security number shape
+];
+
+/**
+ * Refuses a sample report that is not clearly synthetic: it needs a "SYNTHETIC ... DATA" line, at least one SYN-nnn
+ * identifier, only SYN- values in patient/account/MRN fields, and no e-mail, phone or SSN shapes. The message names
+ * line numbers only and never echoes line content (it may be logged).
+ */
+export function assertSyntheticSample(lines: readonly string[]): void {
+  const problems: string[] = [];
+  if (!lines.some((l) => SYNTHETIC_MARKER_RE.test(l))) problems.push("no line labels the report as synthetic data");
+  if (!lines.some((l) => /\bSYN-\d{3,}\b/.test(l))) problems.push("no SYN-nnn identifier");
+  lines.forEach((l, i) => {
+    for (const m of l.matchAll(ID_VALUE_RE)) if (!/^SYN-\d{3,}$/.test(m[1] ?? "")) problems.push(`line ${i + 1}: an identifier field does not hold a SYN- value`);
+    if (PERSONAL_PATTERNS.some((p) => p.test(l))) problems.push(`line ${i + 1}: looks like personal contact data`);
+  });
+  if (problems.length) {
+    throw new SyntheticDataError(
+      "refusing to build a prompt or recording: the sample report is not clearly synthetic (" + problems.join("; ") + "). Nothing was sent or written.",
+    );
+  }
+}
+
+const SECRET_NAME_RE = /KEY|TOKEN|SECRET|PASSWORD|AUTH|CREDENTIAL/i;
+const SECRET_PATTERNS: readonly RegExp[] = [
+  /\bsk-[A-Za-z0-9_-]{16,}/g,
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
+  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g,
+  /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
+];
+// Matches NAME=value where NAME merely ENDS in a secret word (ANTHROPIC_API_KEY, db_password, X-Auth-Token).
+const SECRET_ASSIGNMENT_RE = /\b([A-Za-z0-9_-]*(?:api[_-]?key|secret|token|password|passwd|authorization))(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|\S+)/gi;
+
+/** Values of environment variables whose NAME looks secret (and that are long enough to be one). */
+export function secretValuesFromEnv(env: Readonly<Record<string, string | undefined>>): string[] {
+  return Object.entries(env)
+    .filter(([k, v]) => SECRET_NAME_RE.test(k) && typeof v === "string" && v.length >= 8)
+    .map(([, v]) => v as string);
+}
+
+/** Scrubs well-known secret shapes, key=value assignments, and any given secret values from text before it is stored. */
+export function redactSecrets(text: string, secretValues: readonly string[] = []): string {
+  let out = text;
+  for (const v of secretValues) if (v) out = out.split(v).join("[REDACTED]");
+  for (const p of SECRET_PATTERNS) out = out.replace(p, "[REDACTED]");
+  return out.replace(SECRET_ASSIGNMENT_RE, "$1$2[REDACTED]");
+}
+
+/** A model name is recorded in tracked files and passed as a CLI argument: keep it a plain identifier. */
+export function isValidModelName(model: string): boolean {
+  return /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,79}$/.test(model);
+}
+
 export interface RepairDeps {
   /** Declared up front, before any call. This is the only source of the recorded `model` and `live`. */
   providerInfo: ProviderInfo;
@@ -102,6 +176,8 @@ export interface RepairDeps {
   writeFile(path: string, text: string): void;
   /** Defaults to the real runValidationGate. Injectable so tests can spy; must be the real gate in production. */
   runGate?: (input: GateInput) => ValidationResult;
+  /** Secret values (from the environment) scrubbed from provider error text before it is stored. Supplied by the CLI layer. */
+  secretValues?: readonly string[];
 }
 
 export interface RepairOptions {
@@ -155,6 +231,7 @@ export async function runRepair(options: RepairOptions, deps: RepairDeps): Promi
   const runGate = deps.runGate ?? runValidationGate;
   const sample = LAYOUT_SAMPLES[options.layout];
   if (!sample) throw new Error(`unknown layout "${String(options.layout)}"`);
+  assertSyntheticSample(sample.lines); // before anything is built, sent to a model, or written
   const t0 = deps.now();
 
   // --- 1. initial failed draft -------------------------------------------
@@ -279,7 +356,7 @@ export async function runRepair(options: RepairOptions, deps: RepairDeps): Promi
     const reportedModel = typeof result.model === "string" && result.model ? { reportedModel: result.model } : {};
 
     if (!result.ok) {
-      const excerpt = String(result.errorText ?? "").slice(0, ERROR_EXCERPT_MAX);
+      const excerpt = redactSecrets(String(result.errorText ?? ""), deps.secretValues).slice(0, ERROR_EXCERPT_MAX);
       reachedProvider(attemptNo, { model, live, ...reportedModel, promptVersion: REPAIR_PROMPT_VERSION, promptHash: pHash, prompt, repair: { feedbackHash: fbHash }, providerError: excerpt });
       session = applyRepairEvent(session, { type: "provider-failed", reason: "provider-failure", errorExcerpt: excerpt }, deps.now());
       continue;
@@ -466,7 +543,7 @@ const realExec: ExecFn = (file, args, opts) =>
     if (signal?.aborted) return reject(abortError());
     // No shell; execFile kills the child on abort. We also reject immediately instead of waiting for stdio to
     // close (a grandchild holding the pipe would otherwise delay cancellation).
-    const child = execFile(file, args, { ...rest, ...(signal ? { signal } : {}) } as never, (err, stdout) => (err ? reject(err) : resolve(String(stdout))));
+    const child = execFile(file, args, { ...rest, ...(signal ? { signal } : {}) } as never, (err, stdout, stderr) => (err ? reject(Object.assign(err, { stderr: String(stderr ?? "") })) : resolve(String(stdout))));
     signal?.addEventListener("abort", () => reject(abortError()), { once: true });
     child.stdin?.on("error", () => {
       /* child exited before reading stdin; the exit status reports the failure */
@@ -477,11 +554,14 @@ const isAbort = (e: unknown, signal?: AbortSignal): boolean =>
   signal?.aborted === true || (e as { name?: unknown; code?: unknown } | null)?.name === "AbortError" || (e as { code?: unknown } | null)?.code === "ABORT_ERR";
 const CANCELLED: ProviderResult = { ok: false, errorText: "cancelled" };
 function execFailure(e: unknown): string {
-  const err = e as { code?: unknown; status?: unknown; signal?: unknown; stderr?: unknown };
-  if (err && err.code === "ETIMEDOUT") return "provider timed out";
+  const err = e as { code?: unknown; status?: unknown; signal?: unknown; stderr?: unknown; killed?: unknown };
+  if (err && (err.code === "ETIMEDOUT" || err.killed === true)) return "provider timed out";
   if (err && err.code === "ENOENT") return "provider executable not found";
+  // Stored in the recording and session, so bounded here AND redacted by runRepair before it is kept.
   const stderr = typeof err?.stderr === "string" ? err.stderr.trim().slice(0, 300) : "";
-  const how = typeof err?.status === "number" ? `exit status ${err.status}` : err?.signal ? `signal ${String(err.signal)}` : "failed to run";
+  // execFile (async) reports the exit status in err.code; execFileSync used err.status.
+  const status = typeof err?.code === "number" ? err.code : typeof err?.status === "number" ? err.status : undefined;
+  const how = status !== undefined ? `exit status ${status}` : err?.signal ? `signal ${String(err.signal)}` : "failed to run";
   return `provider ${how}` + (stderr ? `: ${stderr}` : "");
 }
 /** Real provider: `claude -p`, exactly as scripts/record-drafts.ts, plus a timeout. */
@@ -647,20 +727,28 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
       return usageError(io, `invalid mock provider: ${e instanceof Error ? e.message : String(e)}`);
     }
   } else if (a.live) {
+    const model = io.env.REPAIR_MODEL || DEFAULT_MODEL;
+    // Validated first: independent of whether the claude CLI is installed, and before anything is checked or started.
+    if (!isValidModelName(model)) {
+      return usageError(io, "REPAIR_MODEL is not a plausible model name (letters, digits and . _ : / @ - only; at most 80 characters; must not start with '-')");
+    }
     if (!io.checkClaude()) {
       io.error("live provider unavailable: claude CLI not found/authenticated — use --mock-provider for a replayed run");
       return 2;
     }
-    const model = io.env.REPAIR_MODEL || DEFAULT_MODEL;
     providerInfo = { model, live: true };
     invokeProvider = (io.makeLiveProvider ?? ((m) => createClaudeProvider(m)))(model);
   } else {
     return usageError(io, "no provider selected (internal: parseCliArgs should have rejected this)");
   }
   const outDir = a.outDir ?? (a.record ? RECORDINGS_DIR : undefined);
+  if (a.record) {
+    io.log(`NOTE: --record writes the prompt and the model response (built-in synthetic samples only) into ${outDir}; review those files before committing them.`);
+  }
   let lastPath = "";
   const deps: RepairDeps = {
     providerInfo,
+    secretValues: secretValuesFromEnv(io.env),
     invokeProvider,
     now: io.now,
     isCancelled: io.isCancelled,
@@ -682,7 +770,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
       io.error(`error: failed writing ${lastPath}: ${e instanceof Error ? e.message : String(e)}`);
       return 1;
     }
-    if (e instanceof RepairError) {
+    if (e instanceof RepairError || e instanceof SyntheticDataError) {
       io.error(`error: ${e.message}`);
       return 2;
     }
