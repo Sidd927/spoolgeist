@@ -130,6 +130,8 @@ export interface RepairOutcome {
   recordings: readonly RepairRecording[];
   sessionFile: RepairRecording | null;
   summaryText: string;
+  /** Number of change-summary warnings shown to the approver (0 when nothing passed). No warning is not a safety claim. */
+  changeWarningCount: number;
   finalStatus: RepairFinalStatus;
 }
 
@@ -175,6 +177,7 @@ export async function runRepair(options: RepairOptions, deps: RepairDeps): Promi
       recordings: [],
       sessionFile: null,
       summaryText: "Nothing to repair: the draft already passes the complete validation gate. No AI call was made.",
+      changeWarningCount: 0,
       finalStatus: "nothing-to-repair",
     };
   }
@@ -337,8 +340,11 @@ export async function runRepair(options: RepairOptions, deps: RepairDeps): Promi
 
   // --- 3. results ----------------------------------------------------------
   const summaryParts: string[] = [repairSummary(session)];
+  let changeWarningCount = 0;
   if (session.status === "gate-passed" && passedRule) {
-    summaryParts.push(renderRuleChange(summarizeRuleChange(failedRecord.rule, passedRule, sample.lines)));
+    const change = summarizeRuleChange(failedRecord.rule, passedRule, sample.lines);
+    changeWarningCount = change.warnings.length;
+    summaryParts.push(renderRuleChange(change));
     summaryParts.push(
       `${NEXT_STEP_HEADER} the proposed draft (content hash ${finalRecord.contentHash.slice(0, 12)}) is a validated draft. ` +
         "A named human must review the changes above and approve this exact rule version before it can be used. " +
@@ -363,6 +369,7 @@ export async function runRepair(options: RepairOptions, deps: RepairDeps): Promi
     recordings,
     sessionFile,
     summaryText: summaryParts.join("\n"),
+    changeWarningCount,
     finalStatus: session.status,
   };
 }
@@ -695,7 +702,11 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
   if (outDir !== undefined) io.log(`Output written to ${outDir}/ (session${a.record ? " and attempt recordings" : " only"}).`);
   else io.log("No files written (use --record or --out-dir).");
   if (outcome.finalStatus === "gate-passed") {
-    io.log("RESULT: gate passed. The repaired rule is a validated DRAFT AWAITING HUMAN APPROVAL. Nothing was approved or activated.");
+    io.log(
+      outcome.changeWarningCount > 0
+        ? `RESULT: gate passed WITH ${outcome.changeWarningCount} CHANGE WARNING(S). Read the warnings above before approving: the repair may accept more input than the draft it replaces. The rule is a validated DRAFT AWAITING HUMAN APPROVAL. Nothing was approved or activated.`
+        : "RESULT: gate passed. No change warnings were raised (that does not mean the change is safe: read the change list above). The rule is a validated DRAFT AWAITING HUMAN APPROVAL. Nothing was approved or activated.",
+    );
     return 0;
   }
   io.log(`RESULT: ${outcome.finalStatus}. No repaired rule is available.`);
