@@ -16,7 +16,8 @@ export interface GateGroup {
 const GROUPS: { id: string; title: string; expectation: string; match: (id: string) => boolean }[] = [
   { id: "clean", title: "Clean printout and engine guarantees", expectation: "The clean sample is accepted, the same result comes back twice, every line is accounted for, and no AI is called.", match: (id) => id === "LS-00" || id === "BL-04" || id === "BL-05" || id === "BL-08" },
   { id: "appended", title: "Text slipped onto an existing line", expectation: "Words added to the end of any line must refuse the printout.", match: (id) => id.endsWith("-appended") },
-  { id: "injected", title: "A foreign line inserted", expectation: "A line the rule has never seen must refuse the printout.", match: (id) => id === "BL-02" },
+  { id: "injected", title: "A foreign line inserted", expectation: "A line the rule has never seen, including a result line for a test it does not know, must refuse the printout.", match: (id) => id === "BL-02" || id === "BL-02b" },
+  { id: "truncated", title: "The printout cut off", expectation: "A printout missing its end (or its start) must not be accepted, even when every result survived.", match: (id) => id.startsWith("LS-truncated") },
   { id: "value", title: "A value replaced", expectation: "A result that is not a plain number must refuse the printout.", match: (id) => id === "BL-03" || id.endsWith("-nonnumeric") },
   { id: "unit", title: "A unit changed", expectation: "A result printed in a different unit must refuse the printout.", match: (id) => id.endsWith("-unit") },
   { id: "removed", title: "A result line removed", expectation: "A missing required result must refuse the printout.", match: (id) => id.endsWith("-removed") },

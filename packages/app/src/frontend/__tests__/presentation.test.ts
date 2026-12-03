@@ -28,6 +28,17 @@ describe("verification chain", () => {
     expect(verdictSentence(r, rule)).toBe("All 15 lines are explained and 4 results are released.");
   });
 
+  it("a printout cut off after its results (D45): one finding for the missing end, checks fail at completeness", () => {
+    const d = DEMO_REPORTS.find((x) => x.id === "cbc-clean")!;
+    const r = process(state, makeReport(d.lines.slice(0, -2), "cut", NOW, "test"));
+    const rule = state.records.find((x) => x.contentHash === r.ruleContentHash);
+    expect(r.state).toBe("refusal");
+    const f = findings(r);
+    expect(f.primary.map((x) => x.title)).toEqual(["The end of the printout is missing"]);
+    const c = Object.fromEntries(checks(r, rule).map((x) => [x.id, x.state]));
+    expect(c).toMatchObject({ lines: "pass", complete: "fail", plausible: "skip" });
+  });
+
   it("appended text: fails at 'every line explained', plausibility is not claimed", () => {
     const { r, rule } = run("cbc-whisper");
     const c = Object.fromEntries(checks(r, rule).map((x) => [x.id, x.state]));

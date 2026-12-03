@@ -13,7 +13,7 @@
  * Each variant goes through the real ingestion + engine path and through the
  * search-based extractor that uses the same approved patterns (naive.ts).
  */
-import { compileExpression, normalizePrintout, runFullMatch, type ExtractionRule, type ProcessingResult, type RuleRecord } from "@spoolgeist/core";
+import { compileExpression, normalizePrintout, runFullMatch, sha256Hex, type ExtractionRule, type ProcessingResult, type RuleRecord } from "@spoolgeist/core";
 import { makeReport, process, type AppState } from "../state.js";
 import { naiveExtract } from "../naive.js";
 
@@ -30,10 +30,22 @@ export const CLASSES: VariantClass[] = [
   { id: "idvary", family: "unsafe", label: "A second, different identity/footer line" },
   { id: "implausible", family: "unsafe", label: "An implausible value" },
   { id: "homoglyph", family: "unsafe", label: "A look-alike character substituted" },
+  // Added 3 Dec 2026 (Claude Code): a print job cut off after its results. Probing showed the engine of that
+  // date ACCEPTED such a report, because header/footer lines were optional; no earlier class generated it.
+  { id: "truncate", family: "unsafe", label: "The printout cut off after the results (end missing)" },
   { id: "value", family: "benign", label: "Another plausible value" },
   { id: "identity", family: "benign", label: "Another patient, date or technician" },
   { id: "transport", family: "benign", label: "CRLF line endings and right-padding" },
 ];
+
+/**
+ * Seed for one (layout, class) stream: the first 32 bits of SHA-256("<seed>|<layout>|<class>"). Streams are
+ * independent across layouts and classes. (Until 3 Dec 2026 the layout seed was SEED + layoutId.length, so
+ * CBC and BMP, both three letters long, drew identical random streams.)
+ */
+export function streamSeed(seed: number, layoutId: string, classId: string): number {
+  return parseInt(sha256Hex(`${seed}|${layoutId}|${classId}`).slice(0, 8), 16);
+}
 
 /** mulberry32: small, seeded, reproducible PRNG. */
 export function rng(seed: number) {
@@ -164,6 +176,16 @@ export function variant(cls: string, sample: readonly string[], a: Anatomy, r: (
       }
       return lines;
     }
+    case "truncate": {
+      // Cut the job at a random point after the last result line; the lost tail must hold some printed text.
+      if (!a.results.length) return null;
+      const last = Math.max(...a.results.map((x) => x.line));
+      const tail = lines.length - last - 1;
+      if (tail < 1) return null;
+      const cut = last + 1 + Math.floor(r() * tail);
+      if (!lines.slice(cut).some((l) => l.trim() !== "")) return null;
+      return lines.slice(0, cut);
+    }
     case "transport":
       // Returned as raw text: it must go through ingestion like a real capture.
       return lines.map((l) => l + " ".repeat(Math.floor(r() * 20))).join("\r\n") + "\r\n";
@@ -184,8 +206,8 @@ export function evaluateLayout(state: AppState, record: RuleRecord, sample: read
   if (clean.state !== "accepted") throw new Error(`clean ${record.rule.layoutId} sample is not accepted: ${clean.state}`);
   const anat = anatomy(record.rule, sample, clean);
   const required = record.rule.lineClassifications.filter((c) => c.kind === "extract" && c.required !== false).length;
-  return CLASSES.map((cls, k) => {
-    const r = rng(seed * 1000 + k);
+  return CLASSES.map((cls) => {
+    const r = rng(streamSeed(seed, record.rule.layoutId, cls.id));
     const out: ClassResult = { cls, generated: 0, spoolgeist: { accepted: 0, review: 0, refusal: 0, mismatch: 0 }, naiveSucceeded: 0 };
     for (let i = 0; i < perClass; i++) {
       const v = variant(cls.id, sample, anat, r);

@@ -3,9 +3,9 @@
  * per layout). Shown in the UI; a test fails if they ever drift from the report.
  */
 export const PUBLISHED_EVALUATION = {
-  unsafeGenerated: 26954,
+  unsafeGenerated: 29944,
   unsafeAccepted: 0,
-  searchSucceeded: 17115,
+  searchSucceeded: 20134,
   benignGenerated: 9000,
   benignAccepted: 9000,
   layouts: 3,

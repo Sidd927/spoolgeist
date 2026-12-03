@@ -45,6 +45,19 @@ export function createDraft(rule: ExtractionRule, source: ProposalSource, now: s
   };
 }
 
+/**
+ * Evidence is only usable if it is internally consistent: a gate run with no cases, or one whose overall
+ * `passed` disagrees with its cases, is not evidence of anything. (Claude Code, 3 Dec 2026: a hand-built
+ * `{passed: true}` result with failing or zero cases was accepted here before.)
+ */
+export function evidenceProblem(result: ValidationResult): string | null {
+  if (!Array.isArray(result.cases) || result.cases.length === 0) return "validation evidence has no cases";
+  const allPassed = result.cases.every((c) => c.passed === true);
+  if (result.passed !== allPassed) return "validation evidence is inconsistent: its overall result disagrees with its cases";
+  if (!result.cases.some((c) => c.caseId === "LS-00")) return "validation evidence lacks the clean-sample case (LS-00)";
+  return null;
+}
+
 /** Records a gate run. The evidence must be for exactly this rule content. */
 export function recordValidation(record: RuleRecord, result: ValidationResult, now: string): RuleRecord {
   if (record.status !== "draft" && record.status !== "validation-failed") {
@@ -54,6 +67,8 @@ export function recordValidation(record: RuleRecord, result: ValidationResult, n
   if (fresh !== record.contentHash || result.ruleContentHash !== fresh) {
     throw new LifecycleError("validation evidence does not belong to this exact rule content");
   }
+  const problem = evidenceProblem(result);
+  if (problem) throw new LifecycleError(problem);
   const status: RuleStatus = result.passed ? "validated" : "validation-failed";
   const failed = result.cases.filter((c) => !c.passed).map((c) => c.caseId);
   return {
@@ -84,6 +99,8 @@ export function canApprove(record: RuleRecord, validation: ValidationResult | un
     if (validation.runId !== record.validationRunId) reasons.push("validation evidence is not the record's latest run");
     if (!validation.passed) reasons.push("validation did not pass");
     if (validation.ruleContentHash !== record.contentHash) reasons.push("validation evidence is for different rule content");
+    const problem = evidenceProblem(validation);
+    if (problem) reasons.push(problem);
   }
   return { ok: reasons.length === 0, reasons };
 }

@@ -1,7 +1,7 @@
 /**
  * Unit enforcement (release hardening, item 3).
  *
- * Observation under test: loosening the Hemoglobin UNIT pattern still passed the 48-case gate.
+ * Observation under test: loosening the Hemoglobin UNIT pattern still passed the 48-case gate (51 cases since D46).
  * Finding: that is SAFE while `expectedUnit` is kept, because the engine compares the captured unit with
  * `expectedUnit` independently of the line pattern. It is NOT safe when a rule omits `expectedUnit`: the gate
  * used to generate no unit case for it, and the engine then accepted a swapped unit. The gate now generates
@@ -47,15 +47,15 @@ describe("fixtures are what they claim", () => {
     expect(hgb.expectedUnit).toBe("g/dL");
     expect(hgb.lineMatchExpression).toContain("(?P<unit>g/dL)");
     expect(gate(shipped).passed).toBe(true);
-    expect(gate(shipped).cases.length).toBe(48);
+    expect(gate(shipped).cases.length).toBe(51); /* 48 until 3 Dec 2026; the gate then gained BL-02b (foreign result line) and LS-truncated-end/-start (D46). */
   });
 });
 
 describe("A: unit pattern loosened, expectedUnit KEPT (the reported observation) is safe", () => {
   const rule = withHgb((c) => ({ ...c, lineMatchExpression: c.lineMatchExpression.replace("g/dL", "[^ ]+") }));
-  it("still passes the same 48-case gate (reproduces the observation)", () => {
+  it("still passes the same complete gate (reproduces the observation)", () => {
     expect(gate(rule).passed).toBe(true);
-    expect(gate(rule).cases.length).toBe(48);
+    expect(gate(rule).cases.length).toBe(51); /* 48 until 3 Dec 2026; the gate then gained BL-02b (foreign result line) and LS-truncated-end/-start (D46). */
   });
   it.each([
     ["changed unit", "mg/dL"],
@@ -114,10 +114,11 @@ describe("C: expectedUnit removed but the unit is spelled out literally in the p
 });
 
 describe("no weakening: rules with expectedUnit get exactly the cases they got before", () => {
-  it("the shipped CBC rule has no unit-unpinned case and 48 cases", () => {
+  it("the shipped CBC rule has no unit-unpinned case and 51 cases (the 48 of before D46, plus three new ones)", () => {
     const ids = gate(shipped).cases.map((c) => c.caseId);
     expect(ids.filter((i) => i.endsWith("-unit-unpinned"))).toEqual([]);
-    expect(ids.length).toBe(48);
+    expect(ids.length).toBe(51);
+    expect(ids.filter((i) => ["BL-02b", "LS-truncated-end", "LS-truncated-start"].includes(i)).sort()).toEqual(["BL-02b", "LS-truncated-end", "LS-truncated-start"]);
   });
   it("a genuinely unitless measurement (trailing token is a numeric range) generates no unit-unpinned case", () => {
     const unitlessLines = ["UNITLESS DEMO REPORT", "PH                  7.40   7.35 - 7.45"];

@@ -38,7 +38,14 @@ export type LineClassification =
       required?: boolean;
       plausibleRange?: { readonly min: number; readonly max: number };
     }
+  /** Lines that MAY appear (blank lines, optional comments). Never required. */
   | { kind: "ignore"; reason: string; lineMatchExpression: string }
+  /**
+   * Structural lines. Each header and each footer classification must explain AT LEAST ONE line of the
+   * report, or the report is refused ("missing-structural-line"): a printout cut off before its end marker,
+   * or missing its title block, is incomplete. (Claude Code, 3 Dec 2026: before this, header/footer lines
+   * were optional and a truncated printout with all its results was accepted.)
+   */
   | { kind: "header"; lineMatchExpression: string }
   | { kind: "footer"; lineMatchExpression: string };
 
@@ -212,6 +219,8 @@ export type OffendingReason =
   | "tampered-value"
   | "unit-mismatch"
   | "missing-measurement"
+  /** A header or footer line the rule requires is absent (e.g. a printout cut off before its end marker). */
+  | "missing-structural-line"
   | "layout-mismatch"
   | "input-too-large"
   | "timeout";

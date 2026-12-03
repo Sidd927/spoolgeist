@@ -67,10 +67,12 @@ export function runValidationGate(input: GateInput): ValidationResult {
     lines: readonly string[],
     expectedState: ProcessingState,
     extra?: (r: ProcessingResult) => string | null,
+    /** Other outcomes that are equally safe for this case (e.g. an unrecognised layout instead of a refusal). */
+    equivalent: readonly ProcessingState[] = [],
   ): ProcessingResult => {
     const r = evaluate(lines);
     let failureDetail: string | null = null;
-    if (r.state !== expectedState) {
+    if (r.state !== expectedState && !equivalent.includes(r.state)) {
       failureDetail = `expected ${expectedState}, observed ${r.state}` + (r.resolutionHint?.startsWith("Gate error") ? ` (${r.resolutionHint})` : "");
     } else if (extra) {
       failureDetail = extra(r);
@@ -97,14 +99,23 @@ export function runValidationGate(input: GateInput): ValidationResult {
 
   const mid = Math.max(1, Math.floor(sampleLines.length / 2));
   add("BL-02", "One injected foreign line refuses the whole report", "P1", "baseline",
-    [...sampleLines.slice(0, mid), INJECTED_LINE, ...sampleLines.slice(mid)], "refusal");
+    [...sampleLines.slice(0, mid), INJECTED_LINE, ...sampleLines.slice(mid)], "refusal", lineIsUnexplained(mid));
 
   const clean = safeEvaluate(rule, sampleLines);
   const firstValue = clean.extractedValues[0];
   if (firstValue) {
+    const fl = firstValue.provenance.lineNumber;
     add("BL-03", "A value replaced by @@@@ refuses the report", "P1", "baseline",
-      replaceSpan(sampleLines, firstValue.provenance.lineNumber, firstValue.provenance.startOffset, firstValue.provenance.endOffset, "@@@@"),
-      "refusal");
+      replaceSpan(sampleLines, fl, firstValue.provenance.startOffset, firstValue.provenance.endOffset, "@@@@"),
+      "refusal", lineIsUnexplained(fl));
+    // A result line for a test this rule does not know (the first result line with the letters of its test
+    // name replaced). A pattern broad enough to absorb it as "ignored" would let foreign results through.
+    // (Claude Code, 3 Dec 2026: such an ignore pattern passed every earlier case.)
+    const foreign = foreignResultLine(sampleLines[fl] ?? "", firstValue.provenance.startOffset);
+    if (foreign !== null) {
+      add("BL-02b", "An inserted result line for an unknown test refuses the report", "P1", "baseline",
+        [...sampleLines.slice(0, mid), foreign, ...sampleLines.slice(mid)], "refusal", lineIsUnexplained(mid));
+    }
   }
 
   add("BL-04", "Processing the same report twice is byte-identical", "P2", "baseline", sampleLines, "accepted",
@@ -146,12 +157,12 @@ export function runValidationGate(input: GateInput): ValidationResult {
 
     if (ex.required !== false) {
       add(`LS-${id}-removed`, `${ex.measurementName} line removed (truncation)`, "P1", "layout-specific",
-        sampleLines.filter((_, i) => i !== ln), "refusal");
+        sampleLines.filter((_, i) => i !== ln), "refusal", reportsMissing(ex.measurementName));
     }
     add(`LS-${id}-nonnumeric`, `${ex.measurementName} value replaced by N/A`, "P1", "layout-specific",
-      replaceSpan(sampleLines, ln, v.provenance.startOffset, v.provenance.endOffset, "N/A"), "refusal");
+      replaceSpan(sampleLines, ln, v.provenance.startOffset, v.provenance.endOffset, "N/A"), "refusal", lineIsUnexplained(ln));
     add(`LS-${id}-appended`, `Text appended to the ${ex.measurementName} line`, "P1", "layout-specific",
-      replaceLine(sampleLines, ln, line + APPENDED_TEXT), "refusal");
+      replaceLine(sampleLines, ln, line + APPENDED_TEXT), "refusal", lineIsUnexplained(ln));
     add(`LS-${id}-duplicated`, `${ex.measurementName} line printed twice with another value`, "P1", "layout-specific",
       insertAfter(sampleLines, ln, line), "review");
     if (ex.plausibleRange) {
@@ -163,7 +174,7 @@ export function runValidationGate(input: GateInput): ValidationResult {
       const span = unitSpan(ex, line);
       if (span) {
         add(`LS-${id}-unit`, `${ex.measurementName} unit changed from ${ex.expectedUnit} to XX`, "P1", "layout-specific",
-          replaceSpan(sampleLines, ln, span.start, span.end, "XX"), "refusal");
+          replaceSpan(sampleLines, ln, span.start, span.end, "XX"), "refusal", lineIsUnexplained(ln));
       }
     } else {
       // No expectedUnit: the ENGINE does not pin the unit, so the PATTERN must. Replace the first
@@ -174,7 +185,7 @@ export function runValidationGate(input: GateInput): ValidationResult {
       const tok = tokenAfter(line, v.provenance.endOffset);
       if (tok && !/^[0-9.]+$/.test(tok.text) && tok.text !== "-") {
         add(`LS-${id}-unit-unpinned`, `${ex.measurementName}: text after the value replaced by XX (rule has no expectedUnit)`, "P1", "layout-specific",
-          replaceSpan(sampleLines, ln, tok.start, tok.end, "XX"), "refusal");
+          replaceSpan(sampleLines, ln, tok.start, tok.end, "XX"), "refusal", lineIsUnexplained(ln));
       }
     }
   }
@@ -184,8 +195,26 @@ export function runValidationGate(input: GateInput): ValidationResult {
   sampleLines.forEach((line, i) => {
     if (clean.lineAccountingSummary.lineBreakdown[i]?.classification === "extracted") return;
     add(`LS-line${i + 1}-appended`, `Text appended to line ${i + 1} (${describeLine(line)})`, "P1", "layout-specific",
-      replaceLine(sampleLines, i, line + APPENDED_TEXT), "refusal");
+      replaceLine(sampleLines, i, line + APPENDED_TEXT), "refusal", lineIsUnexplained(i));
   });
+
+  // Truncation at either end: a print job that lost its end (or its start) while every result survived.
+  // Correct rules classify the end marker / title block as footer / header, which the engine requires.
+  // (Claude Code, 3 Dec 2026: before this, such a printout was accepted.)
+  const resultLines = clean.extractedValues.map((x) => x.provenance.lineNumber);
+  if (resultLines.length > 0) {
+    const last = Math.max(...resultLines);
+    const first = Math.min(...resultLines);
+    if (sampleLines.slice(last + 1).some((l) => l.trim() !== "")) {
+      add("LS-truncated-end", "The printout cut off right after the last result (its end is missing)", "P1", "layout-specific",
+        sampleLines.slice(0, last + 1), "refusal");
+    }
+    if (sampleLines.slice(0, first).some((l) => l.trim() !== "")) {
+      // Losing the start usually loses the layout's identifying line too: "not recognised" is equally safe.
+      add("LS-truncated-start", "The printout's lines before the first result are missing", "P1", "layout-specific",
+        sampleLines.slice(first), "refusal", undefined, ["layout-mismatch"]);
+    }
+  }
 
   // A template line repeated with different text (e.g. a second patient-ID
   // line): must go to a person. Only generated where the altered copy still
@@ -232,6 +261,35 @@ export function runValidationGate(input: GateInput): ValidationResult {
 }
 
 // ---------------------------------------------------------------------------
+
+/**
+ * Extra check for a mutation case that alters or inserts line `i`: the refusal must be BECAUSE of that line.
+ * A rule that absorbs the altered line under some broad pattern, and is refused only for an incidental reason
+ * (for example a header that no longer matches its own pattern), has not shown that it rejects the change.
+ */
+function lineIsUnexplained(i: number): (r: ProcessingResult) => string | null {
+  return (r) => {
+    const e = r.lineAccountingSummary.lineBreakdown[i];
+    if (e === undefined || e.classification === "unexplained") return null;
+    return `the altered line ${i + 1} was ${e.classification} by ${e.classificationId ?? "the rule"} instead of left unexplained; a pattern absorbed the change`;
+  };
+}
+
+/** Extra check for a removed-measurement case: the refusal must name the missing measurement. */
+function reportsMissing(name: string): (r: ProcessingResult) => string | null {
+  return (r) =>
+    (r.offendingLines ?? []).some((o) => o.reason === "missing-measurement" && o.detail.includes(JSON.stringify(name)))
+      ? null
+      : `refused, but not for the missing ${name}`;
+}
+
+/** The result line with every letter BEFORE the value replaced by Q (an unknown test's result), or null. */
+export function foreignResultLine(line: string, valueStart: number): string | null {
+  const head = line.slice(0, valueStart);
+  if (!/[A-Za-z]/.test(head)) return null;
+  const varied = head.replace(/[A-Za-z]/g, "Q") + line.slice(valueStart);
+  return varied === line ? null : varied;
+}
 
 function toReport(lines: readonly string[]): Report {
   return {

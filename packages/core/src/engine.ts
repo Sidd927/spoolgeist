@@ -18,7 +18,8 @@
  * Provenance: drafted by Kiro (task 5.1); safety fixes by Claude Code — full-line
  * matching for every classification, value/unit captured inside the full-line
  * match, tampered values and unit mismatches refuse, required measurements,
- * rule-hash recomputation, input-size limits, exact-decimal plausibility.
+ * required header/footer lines (truncation), rule-hash recomputation,
+ * input-size limits, exact-decimal plausibility.
  *
  * Determinism note on timestamps: ProcessingResult.processedAt is derived
  * from report.submittedAt (an input), NOT wall-clock time. This is what
@@ -432,6 +433,26 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string): Pro
     }
   }
 
+  // --- Required structural lines: every header/footer classification must appear ---
+  // A printout cut off before its end marker (or missing its title block) is incomplete even when every
+  // result line is present: whatever followed the cut is unknown. (Claude Code, 3 Dec 2026.)
+  for (const co of compiledOthers) {
+    if (co.cls.kind !== "header" && co.cls.kind !== "footer") continue;
+    if (templateLines.has(co.classificationId)) continue;
+    offendingLines.push({
+      lineNumber: -1,
+      content: "",
+      reason: "missing-structural-line",
+      detail:
+        "A " + co.cls.kind + " line required by the approved rule (pattern " +
+        JSON.stringify(co.cls.lineMatchExpression) + ") does not appear in the report. " +
+        (co.cls.kind === "footer"
+          ? "The printout may have been cut off before its end; "
+          : "The start of the printout may be missing; ") +
+        "an incomplete report cannot be accepted.",
+    });
+  }
+
   // --- Line accounting invariant (Property 3) -------------------------------
   const summary = buildSummary(outcomes, report.lines.length);
 
@@ -449,8 +470,8 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string): Pro
       offendingLines,
       resolutionHint:
         "The report contains content the approved rule cannot fully explain " +
-        "(unexplained lines, tampered values, unit mismatches or missing " +
-        "measurements). Nothing from it is treated as verified. Check the " +
+        "(unexplained lines, tampered values, unit mismatches, missing " +
+        "measurements or missing header/footer lines). Nothing from it is treated as verified. Check the " +
         "highlighted lines: either the report was altered, or it comes from a " +
         "different source or layout version that needs its own rule.",
     };

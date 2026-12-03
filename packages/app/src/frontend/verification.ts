@@ -57,6 +57,13 @@ export function findings(r: ProcessingResult): { primary: Finding[]; alsoUnverif
   } else {
     alsoUnverified = missing;
   }
+  // A header/footer line the rule requires is absent: the printout is incomplete (cut off at its end or start).
+  // One finding per end of the printout, however many of its required lines are absent.
+  const structural = off.filter((o) => o.reason === "missing-structural-line");
+  for (const [kind, title] of [["footer", "The end of the printout is missing"], ["header", "The start of the printout is missing"]] as const) {
+    const these = structural.filter((o) => o.detail.startsWith(`A ${kind} line`));
+    if (these.length) primary.push({ line: null, title, detail: these.map((o) => o.detail).join(" "), reason: "missing-structural-line" });
+  }
   for (const o of off) {
     if (o.reason === "input-too-large" || o.reason === "timeout") {
       primary.push({ line: null, title: o.reason === "timeout" ? "Processing time budget exceeded" : "Printout exceeds processing limits", detail: o.detail, reason: o.reason });
@@ -156,11 +163,15 @@ export function checks(r: ProcessingResult, rule?: RuleRecord): Check[] {
         : "Every value is a plain number in the approved unit.",
   });
   const missing = off.filter((o) => o.reason === "missing-measurement");
+  const structural = off.filter((o) => o.reason === "missing-structural-line");
+  const parts: string[] = [];
+  if (missing.length) parts.push(`Not found on an explained line: ${missing.map((o) => quotedName(o.detail) ?? "?").join(", ")}.`);
+  if (structural.length) parts.push(`${plural(structural.length, "required header or footer line")} missing: the printout looks cut off.`);
   out.push({
     id: "complete",
     label: "All required results present",
-    state: missing.length ? "fail" : "pass",
-    detail: missing.length ? `Not found on an explained line: ${missing.map((o) => quotedName(o.detail) ?? "?").join(", ")}.` : `${plural(r.extractedValues.length, "result")} found.`,
+    state: missing.length || structural.length ? "fail" : "pass",
+    detail: parts.length ? parts.join(" ") : `${plural(r.extractedValues.length, "result")} found.`,
   });
   if (r.state === "refusal") {
     out.push({ id: "plausible", label: "Values plausible and unambiguous", state: "skip", detail: "Not checked: the printout was already refused." });

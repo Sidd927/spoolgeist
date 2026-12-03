@@ -19,7 +19,7 @@ import { evaluateLayout } from "../eval/corpus.js";
 
 const FULL = process.env.EVAL_FULL === "1";
 const PER_CLASS = FULL ? 1000 : 200;
-const SEED = 20261201 + "cbc".length; // same derivation as evaluation.test.ts
+const SEED = 20261201; // same seed as evaluation.test.ts (each layout/class stream is derived from it)
 const T = "2026-12-01T00:00:00.000Z";
 const REC = fileURLToPath(new URL("../demo/recordings/cbc-repair1.json", import.meta.url));
 
@@ -70,5 +70,10 @@ describe("live-repaired CBC rule survives the adversarial corpus", () => {
   it("generated a non-trivial number of variants (not vacuous)", () => {
     const total = results.reduce((n, r) => n + r.generated, 0);
     expect(total).toBeGreaterThan(PER_CLASS * results.length * 0.9);
+  });
+  it.runIf(FULL)("prints the held-out counts quoted in the docs (EVAL_FULL=1 only)", () => {
+    const sum = (fam: string, k: "generated" | "accepted" | "naive") =>
+      results.filter((r) => r.cls.family === fam).reduce((n, r) => n + (k === "generated" ? r.generated : k === "accepted" ? r.spoolgeist.accepted : r.naiveSucceeded), 0);
+    console.log(`HELD-OUT live-repaired CBC rule: unsafe ${sum("unsafe", "generated")} generated, ${sum("unsafe", "accepted")} accepted (search-based succeeded on ${sum("unsafe", "naive")}); benign ${sum("benign", "accepted")} of ${sum("benign", "generated")} accepted; gate ${g.result.cases.length} cases`);
   });
 });

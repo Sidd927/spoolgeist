@@ -76,7 +76,7 @@ describe("the review is rebuilt from scratch; nothing in the recording is truste
     expect(review.draft.approvalRecord).toBeUndefined();
     expect(review.draft.contentHash).toBe(computeRuleHash(review.draft.rule));
     expect(review.validation.passed).toBe(true);
-    expect(review.validation.cases.length).toBe(48);
+    expect(review.validation.cases.length).toBe(51); /* 48 until 3 Dec 2026; the gate then gained BL-02b (foreign result line) and LS-truncated-end/-start (D46). */
     expect(review.validation.ruleContentHash).toBe(review.draft.contentHash);
     expect(review.draft.proposalSource).toMatchObject({ kind: "recorded-ai", model: expect.any(String) });
   });
@@ -189,7 +189,7 @@ describe("a confirmed approval: bound to the exact hash, audited, and usable by 
   });
   it("the audit record is payload-free and complete", async () => {
     const { audit } = await approved();
-    expect(audit).toMatchObject({ format: "spoolgeist-review-audit/v1", approvedBy: "Dr. Test Approver", ruleContentHash: review.draft.contentHash, warningsAcknowledged: 4, gate: { cases: 48, passed: true } });
+    expect(audit).toMatchObject({ format: "spoolgeist-review-audit/v1", approvedBy: "Dr. Test Approver", ruleContentHash: review.draft.contentHash, warningsAcknowledged: 4, gate: { cases: 51, passed: true } }); /* 48 until 3 Dec 2026; the gate then gained BL-02b (foreign result line) and LS-truncated-end/-start (D46). */
     expect(audit.warnings).toHaveLength(4);
     expect(audit.superseded[0]).toMatchObject({ ruleId: "rule-cbc-v1", status: "revoked" });
     const text = JSON.stringify(audit);
@@ -234,7 +234,7 @@ describe("the real CLI as a subprocess", () => {
     const ro = spawnSync("node", ["scripts/review-repair.ts", REC_PATH, "--review-only"], { cwd: ROOT, encoding: "utf8" });
     expect(ro.status).toBe(0);
     expect(ro.stdout).toContain("REVIEW OF AN AI-REPAIRED DRAFT: NOT APPROVED");
-    expect(ro.stdout).toContain("Validation gate (re-run now): PASSED, 48/48");
+    expect(ro.stdout).toContain("Validation gate (re-run now): PASSED, 51/51");
     const attempt = spawnSync("node", ["scripts/review-repair.ts", REC_PATH, "--out", join(dir, "o.json")], { cwd: ROOT, encoding: "utf8", input: "4\nDr. Test Approver\n" + hash12 + "\n" });
     expect(attempt.status).toBe(2);
     expect(readdirSync(dir)).toEqual([]);

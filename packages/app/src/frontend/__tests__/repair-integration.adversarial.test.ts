@@ -71,7 +71,7 @@ describe("10.3 complete-gate re-execution", () => {
     await runRepair({ layout: "cbc", initial: start }, h.deps);
 
     const firstDraftIds = caseIdSet(start.validation); // the first-draft run on the broken seed
-    expect(firstDraftIds).toHaveLength(48);
+    expect(firstDraftIds).toHaveLength(51); /* 48 until 3 Dec 2026; the gate then gained BL-02b (foreign result line) and LS-truncated-end/-start (D46). */
     for (const result of h.gateResults) {
       const rule = h.gateInputs[h.gateResults.indexOf(result)]!.rule;
       const control = runValidationGate(buildGateInput(rule)); // an independent, unspied full run of the same rule
@@ -207,7 +207,7 @@ describe("10.3 adversarial #3: fixing one case while breaking another must fail 
     const out = await runRepair({ layout: "cbc", initial: seedStart() }, h.deps);
     expect(out.finalStatus).toBe("gate-passed");
     expect(failingIds(h.gateResults[0]!)).toEqual([]);
-    expect(h.gateResults[0]!.cases).toHaveLength(48);
+    expect(h.gateResults[0]!.cases).toHaveLength(51); /* 48 until 3 Dec 2026; the gate then gained BL-02b (foreign result line) and LS-truncated-end/-start (D46). */
   });
 });
 

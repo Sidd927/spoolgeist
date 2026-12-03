@@ -30,7 +30,7 @@ describe("adversarial evaluation", () => {
   const results: Record<string, ClassResult[]> = {};
   for (const id of ["cbc", "bmp", "lipid"] as const) {
     const rec = state.records.find((r) => r.status === "active" && r.rule.layoutId === id)!;
-    results[id] = evaluateLayout(state, rec, LAYOUT_SAMPLES[id].lines, PER_CLASS, SEED + id.length);
+    results[id] = evaluateLayout(state, rec, LAYOUT_SAMPLES[id].lines, PER_CLASS, SEED);
   }
 
   it("accepts NO unsafe variant, on any layout", () => {
@@ -75,7 +75,7 @@ describe("adversarial evaluation", () => {
 
 **Setup:**
 - **Inputs:** the three synthetic layouts (CBC, BMP, Lipid) and their **real recorded AI-drafted rules**, each gated and approved as in the app.
-- **Variants:** ${PER_CLASS.toLocaleString("en")} seeded variants per class per layout (seed ${SEED}).
+- **Variants:** ${PER_CLASS.toLocaleString("en")} seeded variants per class per layout (seed ${SEED}; each layout and class draws its own stream, seeded by the first 32 bits of SHA-256("${SEED}|<layout>|<class>")). A class that cannot apply to a draw (for example, no lost text after the cut) skips it, so some classes generate fewer than ${PER_CLASS.toLocaleString("en")}.
 - **Path:** every variant goes through the real ingestion and engine path.
 - **Comparison:** the "search-based" column applies the **same approved patterns** with a search instead of Spoolgeist's whole-line match (\`naive.ts\`). It counts variants where that extractor returned every required value with no error, i.e. reported success.
 
@@ -101,6 +101,12 @@ ${table(benign, true)}
   - the quality of rules drafted for other layouts.
   - Benign classes are limited to changes a layout legitimately allows (values, identifiers, dates, transport). Layouts with optional or repeating sections are not covered.
 - **The comparison is not a named product.** It isolates one design choice: searching for a pattern versus requiring it to explain the whole line.
+- **Not independent of the gate.** Most unsafe classes are randomized versions of mutation kinds the validation gate itself tries (appended text, a removed or duplicated result, a garbled value, a swapped unit, a varied identity line). The rules passed that gate before this run, so for those classes this is a stress test of anticipated failure modes, not a test of unanticipated ones. Classes the gate did not try (random inserted text, look-alike characters and, before 3 Dec 2026, truncation) are the more informative ones.
+- **The generator is not a held-out test set.** The same generator and seed also evaluate the live-repaired CBC rule (\`repair-live-heldout.test.ts\`). "Held out" there means the rule was not tuned on this corpus; the corpus itself is the same.
+
+## History of these figures
+- **Until 3 Dec 2026** the report had nine unsafe classes (26,954 variants, 0 accepted), and CBC and BMP shared one random stream (seed \`SEED + layoutId.length\`).
+- On 3 Dec 2026 a truncation class was added after probing showed a cut-off printout was accepted. **Under the engine of that date it was accepted in 3,000 of 3,000 variants.** The engine now requires header and footer lines (decision D45), and the figures above are from the fixed engine with independent streams (D49). The earlier "0 accepted" headline was true for its classes, but it did not cover truncation.
 `;
     writeFileSync(new URL("../../../../../docs/EVALUATION.md", import.meta.url), md);
   });

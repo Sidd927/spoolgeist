@@ -126,7 +126,7 @@
           "eventId": "validation-passed-2",
           "eventType": "validation-passed",
           "timestamp": "2026-11-28T00:00:00.000Z",
-          "detail": "All 48 gate cases passed (run run-be4ce7837c63)"
+          "detail": "All 51 gate cases passed (run run-be4ce7837c63)"
         },
         {
           "eventId": "approved-3",
@@ -275,7 +275,7 @@
           "eventId": "validation-passed-2",
           "eventType": "validation-passed",
           "timestamp": "2026-11-28T00:00:00.000Z",
-          "detail": "All 48 gate cases passed (run run-1bff1f5d42ff)"
+          "detail": "All 51 gate cases passed (run run-1bff1f5d42ff)"
         },
         {
           "eventId": "approved-3",
