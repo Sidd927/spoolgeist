@@ -17,7 +17,9 @@ import {
 import { RECORDINGS } from "../demo/recordings.js";
 import { BROKEN_CBC_SEED, loadBrokenCbcRule, buildGateInput, SEED_RAN_AT } from "../demo/repair-seed.js";
 
-const EXPECTED_FAILING = ["LS-line15-appended"];
+// The seed's footer gained ".*". Since D52 that is not a line template, so LS-template fails too (and is listed
+// first in feedback, D56); the original appended-text case still fails on its own.
+const EXPECTED_FAILING = ["LS-template", "LS-line15-appended"];
 const NOW = "2026-11-28T00:00:00.000Z";
 const source = { kind: "operator" as const };
 
@@ -75,6 +77,6 @@ describe("broken CBC seed fixture", () => {
     expect(fb.items.length).toBeLessThanOrEqual(MAX_FEEDBACK_ITEMS);
     expect(JSON.stringify(fb).length).toBeLessThanOrEqual(MAX_FEEDBACK_CHARS);
     expect(fb.items.map((i) => i.caseId)).toEqual(EXPECTED_FAILING);
-    expect(fb.items[0]!.component).toMatch(/^line:15:/);
+    expect(fb.items.find((i) => i.caseId === "LS-line15-appended")!.component).toMatch(/^line:15:/);
   });
 });

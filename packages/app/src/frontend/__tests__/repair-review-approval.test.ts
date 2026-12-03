@@ -53,7 +53,9 @@ function makeIo(answers: string[], opts: { tty?: boolean; files?: Record<string,
 }
 const review = buildReview({ recordingText: recText, rulesText, now: T });
 const hash12 = review.draft.contentHash.slice(0, 12);
-const GOOD_ANSWERS = () => ["4", "Dr. Test Approver", hash12];
+// Since D54 (4 Dec 2026) the approver's NAME comes first (the person who confirms what may vary is the person who
+// approves), then one confirmation per declared slot (none here), the warning count, and the hash prefix.
+const GOOD_ANSWERS = () => ["Dr. Test Approver", "4", hash12];
 
 describe("arguments: approval cannot be supplied on the command line", () => {
   it.each(["--yes", "-y", "--approve", "--approver", "--name", "--force", "--no-prompt", "--non-interactive", "--acknowledge", "--ack"])("rejects %s", (flag) => {
@@ -62,7 +64,7 @@ describe("arguments: approval cannot be supplied on the command line", () => {
     if (!r.ok) expect(r.error).toContain("cannot be given on the command line");
   });
   it("accepts the documented flags and defaults --rules", () => {
-    expect(parseReviewArgs([REC_PATH, "--review-only"])).toEqual({ ok: true, args: { recording: REC_PATH, rules: "examples/demo-rules.json", reviewOnly: true } });
+    expect(parseReviewArgs([REC_PATH, "--review-only"])).toEqual({ ok: true, args: { recording: REC_PATH, rules: "examples/demo-rules.json", reviewOnly: true, declarations: {} } });
     expect(parseReviewArgs([REC_PATH, "--out", "o.json", "--rules", "r.json", "--before", "b.json"]).ok).toBe(true);
   });
   it.each([[[]], [[REC_PATH, REC_PATH]], [[REC_PATH, "--out"]], [[REC_PATH, "--wat"]], [[REC_PATH, "--out", "a", "--out", "b"]]])("rejects %j", (argv) => {
@@ -76,7 +78,7 @@ describe("the review is rebuilt from scratch; nothing in the recording is truste
     expect(review.draft.approvalRecord).toBeUndefined();
     expect(review.draft.contentHash).toBe(computeRuleHash(review.draft.rule));
     expect(review.validation.passed).toBe(true);
-    expect(review.validation.cases.length).toBe(51); /* 48 until 3 Dec 2026; the gate then gained BL-02b (foreign result line) and LS-truncated-end/-start (D46). */
+    expect(review.validation.cases.length).toBe(53); /* 48 until 3 Dec 2026; +3 in D46 (BL-02b, LS-truncated-end/-start); +2 in D56 (LS-template, LS-unexercised). */
     expect(review.validation.ruleContentHash).toBe(review.draft.contentHash);
     expect(review.draft.proposalSource).toMatchObject({ kind: "recorded-ai", model: expect.any(String) });
   });
@@ -144,12 +146,12 @@ describe("approval needs an interactive human, and every confirmation is checked
     expect(b.writes).toEqual({});
   });
   it.each([
-    ["wrong warning count", ["3", "Dr. Test Approver", hash12]],
-    ["empty acknowledgement", ["", "Dr. Test Approver", hash12]],
-    ["a name that is too short", ["4", "Al", hash12]],
-    ["an empty name", ["4", "   ", hash12]],
-    ["the wrong hash prefix", ["4", "Dr. Test Approver", "000000000000"]],
-    ["a hash prefix of the OLD rule", ["4", "Dr. Test Approver", review.superseded[0]!.contentHash.slice(0, 12)]],
+    ["wrong warning count", ["Dr. Test Approver", "3", hash12]],
+    ["empty acknowledgement", ["Dr. Test Approver", "", hash12]],
+    ["a name that is too short", ["Al", "4", hash12]],
+    ["an empty name", ["   ", "4", hash12]],
+    ["the wrong hash prefix", ["Dr. Test Approver", "4", "000000000000"]],
+    ["a hash prefix of the OLD rule", ["Dr. Test Approver", "4", review.superseded[0]!.contentHash.slice(0, 12)]],
   ])("aborts with nothing written on %s", async (_n, answers) => {
     const h = makeIo([...answers]);
     expect(await runReview([REC_PATH, "--out", "approved.json"], h.io)).toBe(1);
@@ -189,7 +191,7 @@ describe("a confirmed approval: bound to the exact hash, audited, and usable by 
   });
   it("the audit record is payload-free and complete", async () => {
     const { audit } = await approved();
-    expect(audit).toMatchObject({ format: "spoolgeist-review-audit/v1", approvedBy: "Dr. Test Approver", ruleContentHash: review.draft.contentHash, warningsAcknowledged: 4, gate: { cases: 51, passed: true } }); /* 48 until 3 Dec 2026; the gate then gained BL-02b (foreign result line) and LS-truncated-end/-start (D46). */
+    expect(audit).toMatchObject({ format: "spoolgeist-review-audit/v1", approvedBy: "Dr. Test Approver", ruleContentHash: review.draft.contentHash, warningsAcknowledged: 4, gate: { cases: 53, passed: true } }); /* 48 until 3 Dec 2026; +3 in D46 (BL-02b, LS-truncated-end/-start); +2 in D56 (LS-template, LS-unexercised). */
     expect(audit.warnings).toHaveLength(4);
     expect(audit.superseded[0]).toMatchObject({ ruleId: "rule-cbc-v1", status: "revoked" });
     const text = JSON.stringify(audit);
@@ -234,9 +236,36 @@ describe("the real CLI as a subprocess", () => {
     const ro = spawnSync("node", ["scripts/review-repair.ts", REC_PATH, "--review-only"], { cwd: ROOT, encoding: "utf8" });
     expect(ro.status).toBe(0);
     expect(ro.stdout).toContain("REVIEW OF AN AI-REPAIRED DRAFT: NOT APPROVED");
-    expect(ro.stdout).toContain("Validation gate (re-run now): PASSED, 51/51");
+    expect(ro.stdout).toContain("Validation gate (re-run now): PASSED, 53/53");
     const attempt = spawnSync("node", ["scripts/review-repair.ts", REC_PATH, "--out", join(dir, "o.json")], { cwd: ROOT, encoding: "utf8", input: "4\nDr. Test Approver\n" + hash12 + "\n" });
     expect(attempt.status).toBe(2);
     expect(readdirSync(dir)).toEqual([]);
   });
 });
+
+describe("D54: declaring variable slots at review", () => {
+  const DECL = ["--declare", "3:f0=code:5", "--declare", "3:f1=date", "--declare", "3:f2=time"];
+  it("each declared slot is confirmed by the approver, who is recorded as the declarer", async () => {
+    const h = makeIo(["Dr. Test Approver", "3:f0", "3:f1", "3:f2", "4", hash12]);
+    expect(await runReview([REC_PATH, "--out", "approved.json", ...DECL], h.io)).toBe(0);
+    expect(h.asked[0]).toMatch(/full name/);
+    expect(h.asked.slice(1, 4).every((q) => /Type 3:f[0-2] to confirm/.test(q))).toBe(true);
+    const rec = (JSON.parse(h.writes["approved.json"]!) as { records: RuleRecord[] }).records.find((r) => r.rule.layoutId === "cbc")!;
+    expect(rec.fieldDeclarationsBy).toBe("Dr. Test Approver");
+    expect(rec.approvalRecord!.approvedBy).toBe("Dr. Test Approver");
+    expect(Object.keys(rec.fieldDeclarations!)).toEqual(["3:f0", "3:f1", "3:f2"]);
+    expect(rec.approvalRecord!.policyHash).toMatch(/^[0-9a-f]{64}$/);
+  });
+  it("a declaration not confirmed aborts with nothing written", async () => {
+    const h = makeIo(["Dr. Test Approver", "3:f0", "nope"]);
+    expect(await runReview([REC_PATH, "--out", "approved.json", ...DECL], h.io)).toBe(1);
+    expect(h.writes).toEqual({});
+  });
+  it("the review lists every slot as fixed or declared", async () => {
+    const h = makeIo([], { tty: false });
+    expect(await runReview([REC_PATH, "--review-only", ...DECL], h.io)).toBe(0);
+    expect(h.out()).toMatch(/3:f0 +sample "00417" +VARIES: a 5-digit code/);
+    expect(h.out()).toMatch(/4:f1 +sample "EAST" +fixed/);
+  });
+});
+

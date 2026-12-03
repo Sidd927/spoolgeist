@@ -215,6 +215,7 @@ export function formatOutcome(o: JobOutcome, records: readonly RuleRecord[]): st
   } else {
     lines.push(`  UNKNOWN LAYOUT: no approved rule recognises this printout; nothing read`);
   }
+  for (const n of r.notes ?? []) lines.push(`  note: ${n.detail}`);
   lines.push(`  AI calls: ${r.aiCallCount}`);
   return lines.join("\n");
 }

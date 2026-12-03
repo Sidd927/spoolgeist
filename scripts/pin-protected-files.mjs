@@ -20,6 +20,7 @@ export const PROTECTED_FILES = [
   "packages/core/src/engine.ts",
   "packages/core/src/expression-runner.ts",
   "packages/core/src/ingest.ts",
+  "packages/core/src/line-template.ts",
   "packages/core/src/onboarding-prompt.ts",
   "packages/core/src/rule-hash.ts",
   "packages/core/src/rule-lifecycle.ts",

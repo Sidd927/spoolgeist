@@ -167,6 +167,7 @@ export function checks(r: ProcessingResult, rule?: RuleRecord): Check[] {
   const parts: string[] = [];
   if (missing.length) parts.push(`Not found on an explained line: ${missing.map((o) => quotedName(o.detail) ?? "?").join(", ")}.`);
   if (structural.length) parts.push(`${plural(structural.length, "required header or footer line")} missing: the printout looks cut off.`);
+  for (const n of r.notes ?? []) parts.push(`Note: ${n.detail}`);
   out.push({
     id: "complete",
     label: "All required results present",

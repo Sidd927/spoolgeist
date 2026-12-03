@@ -123,31 +123,123 @@
           "detail": "Draft created from recorded-ai proposal"
         },
         {
-          "eventId": "validation-passed-2",
-          "eventType": "validation-passed",
+          "eventId": "modified-2",
+          "eventType": "modified",
           "timestamp": "2026-11-28T00:00:00.000Z",
-          "detail": "All 51 gate cases passed (run run-be4ce7837c63)"
+          "detail": "Field declarations set by Demo seed (pre-approved so the hosted demo starts with two layouts): 11:f0=code, 3:f0=code, 3:f1=date, 3:f2=time, 4:f2=date, 4:f3=time; previous evidence and approval no longer apply"
         },
         {
-          "eventId": "approved-3",
+          "eventId": "validation-passed-3",
+          "eventType": "validation-passed",
+          "timestamp": "2026-11-28T00:00:00.000Z",
+          "detail": "All 53 gate cases passed (run run-1555c307d1a8)"
+        },
+        {
+          "eventId": "approved-4",
           "eventType": "approved",
           "timestamp": "2026-11-28T00:00:00.000Z",
           "detail": "Approved by Demo seed (pre-approved so the hosted demo starts with two layouts)"
         },
         {
-          "eventId": "activated-4",
+          "eventId": "activated-5",
           "eventType": "activated",
           "timestamp": "2026-11-28T00:00:00.000Z",
           "detail": "Activated in the same step as approval"
         }
       ],
-      "validationRunId": "run-be4ce7837c63",
+      "fieldDeclarations": {
+        "3:f0": {
+          "type": "code",
+          "width": 5
+        },
+        "3:f1": {
+          "type": "date"
+        },
+        "3:f2": {
+          "type": "time"
+        },
+        "4:f2": {
+          "type": "date"
+        },
+        "4:f3": {
+          "type": "time"
+        },
+        "11:f0": {
+          "type": "code",
+          "width": 2
+        }
+      },
+      "fieldDeclarationsBy": "Demo seed (pre-approved so the hosted demo starts with two layouts)",
+      "validationRunId": "run-1555c307d1a8",
       "approvalRecord": {
         "approvedAt": "2026-11-28T00:00:00.000Z",
         "approvedBy": "Demo seed (pre-approved so the hosted demo starts with two layouts)",
         "ruleContentHash": "c7b29772ae7c4ef7787ca1381eea46f4ed66b045c82002097323df76a5b20703",
-        "validationRunId": "run-be4ce7837c63",
-        "scopeStatement": "Synthetic Complete Blood Count (LABSYS/370 LAB-CBC-01) reports only. Demo seed."
+        "validationRunId": "run-1555c307d1a8",
+        "scopeStatement": "Synthetic Complete Blood Count (LABSYS/370 LAB-CBC-01) reports only. Demo seed.",
+        "fieldPolicy": {
+          "declared": {
+            "11:f0": {
+              "type": "code",
+              "width": 2
+            },
+            "3:f0": {
+              "type": "code",
+              "width": 5
+            },
+            "3:f1": {
+              "type": "date"
+            },
+            "3:f2": {
+              "type": "time"
+            },
+            "4:f2": {
+              "type": "date"
+            },
+            "4:f3": {
+              "type": "time"
+            }
+          },
+          "fixed": {
+            "4:f0": [
+              "4"
+            ],
+            "4:f1": [
+              "EAST"
+            ],
+            "7:f0": [
+              "12.0"
+            ],
+            "7:f1": [
+              "17.5"
+            ],
+            "8:f0": [
+              "4.0"
+            ],
+            "8:f1": [
+              "11.0"
+            ],
+            "9:f0": [
+              "150"
+            ],
+            "9:f1": [
+              "450"
+            ],
+            "10:f0": [
+              "36.0"
+            ],
+            "10:f1": [
+              "52.0"
+            ],
+            "11:f1": [
+              "1"
+            ],
+            "11:f2": [
+              "1"
+            ]
+          }
+        },
+        "policyHash": "2bc453e55d7c12732116d38d0ba383e2197af72d78e39ed10c61a2daee5e51b8"
       }
     },
     {
@@ -272,31 +364,123 @@
           "detail": "Draft created from recorded-ai proposal"
         },
         {
-          "eventId": "validation-passed-2",
-          "eventType": "validation-passed",
+          "eventId": "modified-2",
+          "eventType": "modified",
           "timestamp": "2026-11-28T00:00:00.000Z",
-          "detail": "All 51 gate cases passed (run run-1bff1f5d42ff)"
+          "detail": "Field declarations set by Demo seed (pre-approved so the hosted demo starts with two layouts): 11:f0=code, 3:f0=code, 3:f1=date, 3:f2=time, 4:f2=date, 4:f3=time; previous evidence and approval no longer apply"
         },
         {
-          "eventId": "approved-3",
+          "eventId": "validation-passed-3",
+          "eventType": "validation-passed",
+          "timestamp": "2026-11-28T00:00:00.000Z",
+          "detail": "All 53 gate cases passed (run run-d96d97f4768d)"
+        },
+        {
+          "eventId": "approved-4",
           "eventType": "approved",
           "timestamp": "2026-11-28T00:00:00.000Z",
           "detail": "Approved by Demo seed (pre-approved so the hosted demo starts with two layouts)"
         },
         {
-          "eventId": "activated-4",
+          "eventId": "activated-5",
           "eventType": "activated",
           "timestamp": "2026-11-28T00:00:00.000Z",
           "detail": "Activated in the same step as approval"
         }
       ],
-      "validationRunId": "run-1bff1f5d42ff",
+      "fieldDeclarations": {
+        "3:f0": {
+          "type": "code",
+          "width": 5
+        },
+        "3:f1": {
+          "type": "date"
+        },
+        "3:f2": {
+          "type": "time"
+        },
+        "4:f2": {
+          "type": "date"
+        },
+        "4:f3": {
+          "type": "time"
+        },
+        "11:f0": {
+          "type": "code",
+          "width": 2
+        }
+      },
+      "fieldDeclarationsBy": "Demo seed (pre-approved so the hosted demo starts with two layouts)",
+      "validationRunId": "run-d96d97f4768d",
       "approvalRecord": {
         "approvedAt": "2026-11-28T00:00:00.000Z",
         "approvedBy": "Demo seed (pre-approved so the hosted demo starts with two layouts)",
         "ruleContentHash": "cc53b826696aa394fc9023fc748497b4b57f0d10716a1fe62a1e901f555d4546",
-        "validationRunId": "run-1bff1f5d42ff",
-        "scopeStatement": "Synthetic Basic Metabolic Panel (LABSYS/370 LAB-BMP-02) reports only. Demo seed."
+        "validationRunId": "run-d96d97f4768d",
+        "scopeStatement": "Synthetic Basic Metabolic Panel (LABSYS/370 LAB-BMP-02) reports only. Demo seed.",
+        "fieldPolicy": {
+          "declared": {
+            "11:f0": {
+              "type": "code",
+              "width": 2
+            },
+            "3:f0": {
+              "type": "code",
+              "width": 5
+            },
+            "3:f1": {
+              "type": "date"
+            },
+            "3:f2": {
+              "type": "time"
+            },
+            "4:f2": {
+              "type": "date"
+            },
+            "4:f3": {
+              "type": "time"
+            }
+          },
+          "fixed": {
+            "4:f0": [
+              "ICU"
+            ],
+            "4:f1": [
+              "2"
+            ],
+            "7:f0": [
+              "135"
+            ],
+            "7:f1": [
+              "145"
+            ],
+            "8:f0": [
+              "3.5"
+            ],
+            "8:f1": [
+              "5.1"
+            ],
+            "9:f0": [
+              "70"
+            ],
+            "9:f1": [
+              "99"
+            ],
+            "10:f0": [
+              "0.60"
+            ],
+            "10:f1": [
+              "1.30"
+            ],
+            "11:f1": [
+              "1"
+            ],
+            "11:f2": [
+              "1"
+            ]
+          }
+        },
+        "policyHash": "b0ecdeec1d84ca1c346e948d39fae858868b67b36d7410f49ac774e934fa2e2b"
       }
     }
   ]

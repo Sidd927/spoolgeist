@@ -40,6 +40,8 @@ import {
 import { detectLayout } from "./layout-detector.js";
 import { compareDecimal, isPlainDecimal, numberToDecimal } from "./decimal.js";
 import { computeRuleHash } from "./rule-hash.js";
+import { parseLineTemplate, roleOf, ROLE_RULES, fieldProblem, policyHash, type FieldInfo, type FieldPolicy } from "./line-template.js";
+import { canonicalJson } from "./rule-hash.js";
 // Global in Node 16+ and browsers; declared locally because core uses `types: []`.
 declare const performance: { now(): number };
 
@@ -185,7 +187,20 @@ export function processReport(
     throw new IntegrityError(recomputed, ruleRecord.contentHash);
   }
 
-  return runRule(report, ruleRecord.rule, ruleRecord.contentHash);
+  // Guard 2d: the field policy is bound by hash to the approval, and its declared part must be the record's
+  // human declarations: a policy cannot be loosened without voiding the approval.
+  const policy = approval.fieldPolicy;
+  const hasFields = ruleRecord.rule.lineClassifications.some((c) => (parseLineTemplate(c.lineMatchExpression, c.kind).fields?.length ?? 0) > 0);
+  if (hasFields || policy !== undefined) {
+    if (!policy || !approval.policyHash) {
+      throw new IntegrityError("<no field policy>", "this approval predates field policies; re-validate and re-approve");
+    }
+    if (policyHash(policy) !== approval.policyHash) throw new IntegrityError(policyHash(policy), approval.policyHash);
+    if (canonicalJson(policy.declared) !== canonicalJson(ruleRecord.fieldDeclarations ?? {})) {
+      throw new IntegrityError("<declarations>", "the approved field declarations differ from the record's");
+    }
+  }
+  return runRule(report, ruleRecord.rule, ruleRecord.contentHash, true, policy);
 }
 
 /**
@@ -194,8 +209,8 @@ export function processReport(
  * guards (status/approval) but runs exactly the same matching logic as
  * processReport. The app's processing path never calls this.
  */
-export function evaluateProposal(report: Report, rule: ExtractionRule): ProcessingResult {
-  return runRule(report, rule, computeRuleHash(rule));
+export function evaluateProposal(report: Report, rule: ExtractionRule, policy?: FieldPolicy): ProcessingResult {
+  return runRule(report, rule, computeRuleHash(rule), false, policy);
 }
 
 /**
@@ -225,7 +240,13 @@ interface RuleRef {
   contentHash: string;
 }
 
-function runRule(report: Report, rule: ExtractionRule, contentHash: string): ProcessingResult {
+/**
+ * (D52, Claude Code, 4 Dec 2026) `strict` (active rules) executes only line templates and throws for anything else. Proposal
+ * evaluation (the gate) falls back to the raw pattern for a non-template classification so the gate can still
+ * report what the draft does; the gate fails such a draft in its own LS-template case.
+ */
+function runRule(report: Report, rule: ExtractionRule, contentHash: string, strict: boolean, policy?: FieldPolicy): ProcessingResult {
+  const fieldInfo = new Map<number, FieldInfo[]>();
   const ruleRecord: RuleRef = { rule, contentHash };
 
   // --- Guard 2c: input size limits -> Refusal (never partial processing) ---
@@ -255,7 +276,7 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string): Pro
     if (cls.kind === "extract") {
       const lineCompiled = mustCompile(
         "lineMatchExpression",
-        cls.lineMatchExpression,
+        templateSource(cls, index, strict, fieldInfo),
         index,
       );
       const groups = lineCompiled._compiled.namedGroups();
@@ -274,7 +295,7 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string): Pro
     } else {
       const lineCompiled = mustCompile(
         "lineMatchExpression",
-        cls.lineMatchExpression,
+        templateSource(cls, index, strict, fieldInfo),
         index,
       );
       compiledOthers.push({
@@ -387,6 +408,22 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string): Pro
       continue;
     }
 
+    // Every variable field must satisfy its type and the approved field policy, or the line is unexplained.
+    {
+      const idx = winner.kind === "extract" ? winner.ce.index : winner.co.index;
+      const bad = fieldViolation(fieldInfo.get(idx) ?? [], winnerMatch!, idx, policy);
+      if (bad !== null) {
+        offendingLines.push({ lineNumber, content: lineContent, reason: "unexplained", detail: "The line has the approved shape, but " + bad + ". A field may only hold what the approved field policy allows." });
+        outcomes.push({ entry: { lineNumber, content: lineContent, classification: "unexplained", reason: "unexplained" } });
+        if (winner.kind === "extract") {
+          const seen = seenMeasurementLines.get(winner.ce.cls.measurementId) ?? [];
+          seen.push(lineNumber);
+          seenMeasurementLines.set(winner.ce.cls.measurementId, seen);
+        }
+        continue;
+      }
+    }
+
     if (winner.kind === "extract") {
       const ce = winner.ce;
       const outcome = applyExtract(
@@ -398,7 +435,7 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string): Pro
         seenMeasurementLines,
         offendingLines,
       );
-      outcomes.push({ entry: outcome });
+      outcomes.push({ entry: { ...outcome, ...(outcome.classification === "extracted" ? fieldsOf(winnerMatch!) : {}) } });
     } else {
       const co = winner.co;
       const seenTemplate = templateLines.get(co.classificationId) ?? [];
@@ -412,6 +449,7 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string): Pro
           classification: "ignored",
           classificationId: co.classificationId,
           matchedKind: co.cls.kind,
+          ...fieldsOf(winnerMatch!),
         },
       });
     }
@@ -437,14 +475,14 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string): Pro
   // A printout cut off before its end marker (or missing its title block) is incomplete even when every
   // result line is present: whatever followed the cut is unknown. (Claude Code, 3 Dec 2026.)
   for (const co of compiledOthers) {
-    if (co.cls.kind !== "header" && co.cls.kind !== "footer") continue;
+    if (!ROLE_RULES[roleOf(co.cls)].required) continue;
     if (templateLines.has(co.classificationId)) continue;
     offendingLines.push({
       lineNumber: -1,
       content: "",
       reason: "missing-structural-line",
       detail:
-        "A " + co.cls.kind + " line required by the approved rule (pattern " +
+        "A " + (co.cls.kind === "ignore" ? "header" : co.cls.kind) + " line required by the approved rule (pattern " +
         JSON.stringify(co.cls.lineMatchExpression) + ") does not appear in the report. " +
         (co.cls.kind === "footer"
           ? "The printout may have been cut off before its end; "
@@ -560,7 +598,12 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string): Pro
   }
 
   // --- Accepted -------------------------------------------------------------
+  const notes = compiledOthers
+    .filter((co) => (roleOf(co.cls) === "comment" || roleOf(co.cls) === "separator") && !templateLines.has(co.classificationId))
+    .map((co) => ({ kind: "optional-line-absent" as const, classificationId: co.classificationId,
+      detail: "The optional " + roleOf(co.cls) + " line " + JSON.stringify(co.cls.lineMatchExpression) + " does not appear in this printout. It can carry no data, but its absence is shown." }));
   return {
+    ...(notes.length ? { notes } : {}),
     reportId: report.id,
     processedAt: report.submittedAt,
     state: "accepted",
@@ -997,4 +1040,36 @@ function tooLargeRefusal(
     resolutionHint:
       "The report is larger than any supported layout. It was not processed.",
   };
+}
+
+/** (D52, Claude Code, 4 Dec 2026) the RE2 actually executed for a classification. */
+function templateSource(cls: LineClassification, index: number, strict: boolean, info: Map<number, FieldInfo[]>): string {
+  const t = parseLineTemplate(cls.lineMatchExpression, cls.kind, cls.kind === "extract" ? cls.expectedUnit : undefined);
+  if (t.ok) {
+    info.set(index, t.fields ?? []);
+    return t.re2!;
+  }
+  if (strict) {
+    throw new RuleExpressionError("lineClassifications[" + index + "].lineMatchExpression", cls.lineMatchExpression, new Error("not a line template: " + t.errors.join("; ")));
+  }
+  return cls.lineMatchExpression;
+}
+
+/** (D54, Claude Code, 4 Dec 2026) every variable field of an explained line, captured for display. */
+function fieldsOf(m: MatchResult): { fields?: { name: string; text: string; start: number; end: number }[] } {
+  const fields = Object.keys(m.groupOffsets)
+    .filter((k) => /^f[0-9]+$/.test(k) && m.groupOffsets[k]!.start >= 0)
+    .map((k) => ({ name: k, text: m.namedGroups[k] ?? "", start: m.groupOffsets[k]!.start, end: m.groupOffsets[k]!.end }));
+  return fields.length ? { fields } : {};
+}
+
+/** (D54, Claude Code, 4 Dec 2026) the first field of a matched line that its type or the approved policy does not allow, or null. */
+function fieldViolation(info: readonly FieldInfo[], m: MatchResult, index: number, policy: FieldPolicy | undefined): string | null {
+  for (const f of info) {
+    const v = m.namedGroups[f.name];
+    if (v === null || v === undefined) continue;
+    const p = fieldProblem(index + ":" + f.name, v, policy);
+    if (p !== null) return "field " + f.name + " " + p;
+  }
+  return null;
 }

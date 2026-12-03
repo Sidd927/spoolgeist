@@ -14,6 +14,7 @@
 import { evaluateProposal } from "./engine.js";
 import { compileExpression, runFullMatch } from "./expression-runner.js";
 import { computeRuleHash, sha256Hex } from "./rule-hash.js";
+import { parseLineTemplate, BLANK_FORMS, roleProblems, policyHash, listFieldSlots, declarationAllows, declarationShapeProblem, type FieldDeclarations, type FieldPolicy } from "./line-template.js";
 import type {
   ExtractionRule,
   LineClassification,
@@ -39,6 +40,8 @@ export interface GateInput {
   otherLayoutSamples?: readonly { layoutId: string; lines: readonly string[] }[];
   /** Supplied by the caller so the gate itself stays deterministic. */
   ranAt: string;
+  /** (D54, Claude Code, 4 Dec 2026) slots a human declared variable (the record's fieldDeclarations). Every other slot is fixed. */
+  fieldDeclarations?: FieldDeclarations;
 }
 
 export const INJECTED_LINE = "HIV SCREEN           REACTIVE";
@@ -53,8 +56,12 @@ export function runValidationGate(input: GateInput): ValidationResult {
   const cases: ValidationCase[] = [];
   const results: ProcessingResult[] = [];
 
+  // The field policy comes from the clean sample (its witness values) plus declared overrides, and every case
+  // below is evaluated under it: the gate tests exactly what will run after approval.
+  const policy = buildFieldPolicy(rule, safeEvaluate(rule, sampleLines), input.fieldDeclarations ?? {});
+  const pHash = policyHash(policy);
   const evaluate = (lines: readonly string[]): ProcessingResult => {
-    const r = safeEvaluate(rule, lines);
+    const r = safeEvaluate(rule, lines, policy);
     results.push(r);
     return r;
   };
@@ -101,7 +108,7 @@ export function runValidationGate(input: GateInput): ValidationResult {
   add("BL-02", "One injected foreign line refuses the whole report", "P1", "baseline",
     [...sampleLines.slice(0, mid), INJECTED_LINE, ...sampleLines.slice(mid)], "refusal", lineIsUnexplained(mid));
 
-  const clean = safeEvaluate(rule, sampleLines);
+  const clean = safeEvaluate(rule, sampleLines, policy);
   const firstValue = clean.extractedValues[0];
   if (firstValue) {
     const fl = firstValue.provenance.lineNumber;
@@ -119,7 +126,7 @@ export function runValidationGate(input: GateInput): ValidationResult {
   }
 
   add("BL-04", "Processing the same report twice is byte-identical", "P2", "baseline", sampleLines, "accepted",
-    (r) => (JSON.stringify(r) === JSON.stringify(safeEvaluate(rule, sampleLines)) ? null : "results differ between runs"));
+    (r) => (JSON.stringify(r) === JSON.stringify(safeEvaluate(rule, sampleLines, policy)) ? null : "results differ between runs"));
 
   add("BL-05", "Every line is accounted for exactly once", "P3", "baseline", sampleLines, "accepted", (r) => {
     const s = r.lineAccountingSummary;
@@ -146,6 +153,30 @@ export function runValidationGate(input: GateInput): ValidationResult {
     }
     return null;
   });
+
+  // (D56, Claude Code, 4 Dec 2026) structural cases, one each so repair feedback stays bounded.
+  const nonTemplate: { i: number; c: LineClassification; t: { ok: boolean; errors: string[] } }[] = rule.lineClassifications
+    .map((c, i) => ({ i, c, t: parseLineTemplate(c.lineMatchExpression, c.kind, c.kind === "extract" ? c.expectedUnit : undefined) }))
+    .filter((x) => !x.t.ok || (x.c.kind !== "extract" && roleProblems(x.c).length > 0))
+    .map((x) => (x.t.ok && x.c.kind !== "extract" ? { ...x, t: { ...x.t, errors: roleProblems(x.c) } } : x));
+  const structural = (caseId: string, caseLabel: string, problem: string | null) =>
+    cases.push({ caseId, caseLabel, property: "P1", kind: "layout-specific", reportContent: sampleLines.join("\n"), passed: problem === null,
+      expectedState: "accepted", observedState: clean.state, observedResult: clean, ...(problem === null ? {} : { failureDetail: problem }) });
+  const slotKeys = new Set(rule.lineClassifications.flatMap((c, i) => (parseLineTemplate(c.lineMatchExpression, c.kind, c.kind === "extract" ? c.expectedUnit : undefined).fields ?? []).map((f) => `${i}:${f.name}`)));
+  const slotsBySample = new Map(listFieldSlots(rule, sampleLines).map((x) => [x.key, x.sampleValues] as const));
+  for (const [k, d] of Object.entries(input.fieldDeclarations ?? {})) {
+    const sampleValues = slotsBySample.get(k);
+    const why = !slotKeys.has(k) ? "declares a slot the rule does not have"
+      : declarationShapeProblem(d) ?? (sampleValues ?? []).map((v) => declarationAllows(d, v)).find((x) => x !== null) ?? null;
+    if (why) nonTemplate.push({ i: Number(k.split(":")[0]), c: rule.lineClassifications[Number(k.split(":")[0])] ?? rule.lineClassifications[0]!, t: { ok: false, errors: [`declaration ${k}: ${why}${sampleValues && !declarationShapeProblem(d) && slotKeys.has(k) ? " (the sample's own value must satisfy it)" : ""}`] } });
+  }
+  structural("LS-template", "Every classification is a line template (literal anchor, typed fields, no alternation or wildcards)",
+    nonTemplate.length === 0 ? null : nonTemplate.slice(0, 4).map((x) => `${x.c.kind}[${x.i}]: ${x.t.errors[0]}`).join(" | ") + (nonTemplate.length > 4 ? ` | and ${nonTemplate.length - 4} more` : ""));
+  const used = new Set(clean.lineAccountingSummary.lineBreakdown.map((e) => e.classificationId).filter(Boolean));
+  const unexercised = rule.lineClassifications.map((c, i) => ({ c, i, id: `${c.kind}[${i}]` }))
+    .filter((x) => !used.has(x.id) && !BLANK_FORMS.has(x.c.lineMatchExpression));
+  structural("LS-unexercised", "Every classification explains at least one line of the sample (the gate cannot test one that does not)",
+    unexercised.length === 0 ? null : unexercised.slice(0, 4).map((x) => `${x.id} ${JSON.stringify(x.c.lineMatchExpression)} matched no sample line`).join(" | "));
 
   const extracts = rule.lineClassifications.filter((c): c is Extract => c.kind === "extract");
   for (const ex of extracts) {
@@ -232,32 +263,38 @@ export function runValidationGate(input: GateInput): ValidationResult {
       return;
     }
     add(`LS-line${i + 1}-varied-repeat`, `Line ${i + 1} repeated with different text (${describeLine(varied)})`, "P1", "layout-specific",
-      insertAfter(sampleLines, i, varied), "review");
+      insertAfter(sampleLines, i, varied), "review", undefined, ["refusal"]); // refusal: the varied field is not approved
   });
 
-  // BL-08 last: no evaluation in this run made an AI call.
-  const aiCalls = results.reduce((n, r) => n + r.aiCallCount, 0);
-  cases.push({
-    caseId: "BL-08",
-    caseLabel: "No AI calls during any deterministic processing in this run",
-    property: "P9",
-    kind: "baseline",
-    reportContent: sampleLines.join("\n"),
-    passed: aiCalls === 0,
-    expectedState: "accepted",
-    observedState: clean.state,
-    observedResult: clean,
-    ...(aiCalls === 0 ? {} : { failureDetail: `aiCallCount total ${aiCalls}` }),
-  });
+  return finish();
 
-  return {
-    runId: "run-" + sha256Hex(contentHash + "|" + input.ranAt).slice(0, 12),
-    ruleContentHash: contentHash,
-    ranAt: input.ranAt,
-    passed: cases.every((c) => c.passed),
-    cases,
-    limitations: LIMITATIONS_DISCLAIMER,
-  };
+  function finish(): ValidationResult {
+    // BL-08 last: no evaluation in this run made an AI call.
+    const aiCalls = results.reduce((n, r) => n + r.aiCallCount, 0);
+    cases.push({
+      caseId: "BL-08",
+      caseLabel: "No AI calls during any deterministic processing in this run",
+      property: "P9",
+      kind: "baseline",
+      reportContent: sampleLines.join("\n"),
+      passed: aiCalls === 0,
+      expectedState: "accepted",
+      observedState: clean.state,
+      observedResult: clean,
+      ...(aiCalls === 0 ? {} : { failureDetail: `aiCallCount total ${aiCalls}` }),
+    });
+
+    return {
+      runId: "run-" + sha256Hex(contentHash + "|" + pHash + "|" + input.ranAt).slice(0, 12),
+      ruleContentHash: contentHash,
+      ranAt: input.ranAt,
+      passed: cases.every((c) => c.passed),
+      cases,
+      limitations: LIMITATIONS_DISCLAIMER,
+      fieldPolicy: policy,
+      policyHash: pHash,
+    };
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -302,9 +339,9 @@ function toReport(lines: readonly string[]): Report {
 }
 
 /** Runs the proposal; a rule error becomes a failed (refusal-shaped) result, never an exception. */
-function safeEvaluate(rule: ExtractionRule, lines: readonly string[]): ProcessingResult {
+function safeEvaluate(rule: ExtractionRule, lines: readonly string[], policy?: FieldPolicy): ProcessingResult {
   try {
-    return evaluateProposal(toReport(lines), rule);
+    return evaluateProposal(toReport(lines), rule, policy);
   } catch (e) {
     return {
       reportId: "gate-case",
@@ -383,4 +420,24 @@ function describeLine(line: string): string {
   const t = line.trim();
   if (t === "") return "blank line";
   return JSON.stringify(t.length > 28 ? t.slice(0, 28) + "…" : t);
+}
+
+/**
+ * (D54, Claude Code, 4 Dec 2026) the field policy for a rule. Nothing is inferred: a slot varies only if a human declared it (with a
+ * type the engine validates); EVERY other slot is fixed to the value(s) the onboarding sample showed.
+ */
+export function buildFieldPolicy(rule: ExtractionRule, clean: ProcessingResult, declared: FieldDeclarations): FieldPolicy {
+  const fixed: Record<string, string[]> = {};
+  rule.lineClassifications.forEach((c, i) => {
+    const t = parseLineTemplate(c.lineMatchExpression, c.kind, c.kind === "extract" ? c.expectedUnit : undefined);
+    for (const f of t.fields ?? []) {
+      const key = i + ":" + f.name;
+      if (declared[key]) continue;
+      const id = c.kind + "[" + i + "]";
+      fixed[key] = [...new Set(clean.lineAccountingSummary.lineBreakdown.filter((e) => e.classificationId === id).flatMap((e) => (e.fields ?? []).filter((x) => x.name === f.name).map((x) => x.text)))].sort();
+    }
+  });
+  const decl: FieldDeclarations = {};
+  for (const k of Object.keys(declared).sort()) decl[k] = declared[k]!;
+  return { declared: decl, fixed };
 }

@@ -28,6 +28,10 @@ import {
   LIMITATIONS_DISCLAIMER,
   approve,
   createDraft,
+  declareFields,
+  listFieldSlots,
+  type FieldDeclaration,
+  type FieldDeclarations,
   parseRuleProposal,
   recordValidation,
   renderRuleChange,
@@ -47,7 +51,8 @@ import { LAYOUT_SAMPLES } from "../packages/app/src/frontend/demo/samples.ts";
 import { SyntheticDataError, assertSyntheticSample, atomicWriteFile, buildGateInput, type LayoutId } from "./repair-draft.ts";
 
 export const REVIEW_USAGE =
-  "Usage: node scripts/review-repair.ts <repair-recording.json> [--before <failed-draft.json>] [--rules <rules.json>] [--out <approved-rules.json>] [--review-only]\n" +
+  "Usage: node scripts/review-repair.ts <repair-recording.json> [--before <failed-draft.json>] [--rules <rules.json>] [--out <approved-rules.json>] [--review-only] [--declare <cls>:<slot>=<type>[:<param>] ...]\n" +
+  "  --declare: date | time | code:<width> | digits:<min>-<max> | decimal:<min>-<max> | word:<WORD,WORD>; every slot not declared stays fixed to the sample.\n" +
   "  Approval needs an interactive terminal; no flag can supply it. --out is required to approve and must differ from --rules.";
 export const DEFAULT_RULES = "examples/demo-rules.json";
 const HASH_PREFIX = 12;
@@ -69,20 +74,49 @@ export interface ReviewArgs {
   rules: string;
   out?: string;
   reviewOnly: boolean;
+  /** (D54) Slots declared variable with --declare <cls>:<slot>=<type>[:<param>]; each is confirmed at approval. */
+  declarations: FieldDeclarations;
 }
 export type ParsedReviewArgs = { ok: true; args: ReviewArgs } | { ok: false; error: string };
 const BYPASS_FLAGS = new Set(["--yes", "-y", "--approve", "--approver", "--name", "--force", "--no-prompt", "--non-interactive", "--acknowledge", "--ack"]);
+
+/** `<cls>:<slot>=date | time | code:<width> | digits:<min>-<max> | decimal:<min>-<max> | word:<A,B,...>` */
+export function parseDeclaration(v: string): { key: string; decl: FieldDeclaration } | string {
+  const m = /^(\d+:f\d+)=(date|time|code|digits|decimal|word)(?::(.+))?$/.exec(v);
+  const usage = "--declare needs <cls>:<slot>=date | time | code:<width> | digits:<min>-<max> | decimal:<min>-<max> | word:<WORD,WORD>";
+  if (!m) return usage;
+  const [, key, type, p] = m as unknown as [string, string, string, string | undefined];
+  const range = p ? /^(-?[0-9.]+)-(-?[0-9.]+)$/.exec(p) : null;
+  switch (type) {
+    case "date": case "time": return p === undefined ? { key, decl: { type } } : usage;
+    case "code": return p && /^\d{1,2}$/.test(p) ? { key, decl: { type, width: Number(p) } } : usage;
+    case "digits": return range ? { key, decl: { type, min: Number(range[1]), max: Number(range[2]) } } : usage;
+    case "decimal": return range ? { key, decl: { type, min: range[1]!, max: range[2]! } } : usage;
+    case "word": return p ? { key, decl: { type, vocabulary: p.split(",").map((w) => w.trim()).filter(Boolean) } } : usage;
+  }
+  return usage;
+}
 
 export function parseReviewArgs(argv: readonly string[]): ParsedReviewArgs {
   let recording: string | undefined;
   const o: { before?: string; rules?: string; out?: string } = {};
   let reviewOnly = false;
+  const declarations: FieldDeclarations = {};
   const seen = new Set<string>();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a.startsWith("-")) {
       if (BYPASS_FLAGS.has(a)) return { ok: false, error: `${a}: approval and acknowledgement cannot be given on the command line; they are typed at the interactive prompts` };
       if (seen.has(a)) return { ok: false, error: `duplicate flag ${a}` };
+      if (a === "--declare") {
+        const v = argv[i + 1] ?? "";
+        const d = parseDeclaration(v);
+        if (typeof d === "string") return { ok: false, error: d };
+        if (declarations[d.key]) return { ok: false, error: `slot ${d.key} declared twice` };
+        declarations[d.key] = d.decl;
+        i++;
+        continue;
+      }
       if (a === "--review-only") {
         seen.add(a);
         reviewOnly = true;
@@ -102,7 +136,7 @@ export function parseReviewArgs(argv: readonly string[]): ParsedReviewArgs {
     recording = a;
   }
   if (recording === undefined) return { ok: false, error: "missing <repair-recording.json>" };
-  const args: ReviewArgs = { recording, rules: o.rules ?? DEFAULT_RULES, reviewOnly };
+  const args: ReviewArgs = { recording, rules: o.rules ?? DEFAULT_RULES, reviewOnly, declarations };
   if (o.before !== undefined) args.before = o.before;
   if (o.out !== undefined) args.out = o.out;
   return { ok: true, args };
@@ -148,7 +182,7 @@ function ruleFromResponse(json: Record<string, unknown>, what: string): Extracti
   return parsed.rule;
 }
 
-export function buildReview(input: { recordingText: string; beforeText?: string; rulesText: string; now: string }): ReviewPackage {
+export function buildReview(input: { recordingText: string; beforeText?: string; rulesText: string; now: string; declarations?: FieldDeclarations }): ReviewPackage {
   const rec = parseJson(input.recordingText, "the repair recording");
   const layoutId = rec.layoutId;
   if (typeof layoutId !== "string" || !Object.prototype.hasOwnProperty.call(LAYOUT_SAMPLES, layoutId)) {
@@ -187,8 +221,12 @@ export function buildReview(input: { recordingText: string; beforeText?: string;
     ...(typeof rec.promptHash === "string" ? { promptHash: rec.promptHash } : {}),
     ...(typeof rec.capturedAt === "string" ? { recordedAt: rec.capturedAt } : {}),
   };
-  const draft0 = createDraft(rule, source, input.now);
-  const validation = runValidationGate(buildGateInput(rule));
+  const declared = input.declarations ?? {};
+  const created = createDraft(rule, source, input.now);
+  // Declarations come from the command line and are confirmed one by one at the approval prompts.
+  // Shown and gated now; re-made under the approver's own name at the approval prompts.
+  const draft0 = Object.keys(declared).length ? declareFields(created, declared, "(pending: the approver)", input.now) : created;
+  const validation = runValidationGate({ ...buildGateInput(rule), fieldDeclarations: declared });
   const draft = recordValidation(draft0, validation, input.now);
 
   const changeVsBefore = summarizeRuleChange(beforeRule, rule, sample.lines);
@@ -230,6 +268,17 @@ export const WARNING_EXPLANATIONS: Record<RuleChangeWarningCode, { meaning: stri
   "structural-relaxed": { meaning: "A required header or footer entry became optional or was removed.", limit: "A report missing that line, for example one cut off before its end, may now be accepted." },
 };
 
+function describeDeclaration(d: FieldDeclaration): string {
+  switch (d.type) {
+    case "date": return "a real date";
+    case "time": return "a real time";
+    case "code": return `a ${d.width}-digit code`;
+    case "digits": return `a whole number ${d.min}..${d.max}`;
+    case "decimal": return `a decimal ${d.min}..${d.max}`;
+    case "word": return `one of ${d.vocabulary.join(", ")}`;
+  }
+}
+
 export function renderReview(p: ReviewPackage): string {
   const n = p.validation.cases.length;
   const failed = p.validation.cases.filter((c) => !c.passed).map((c) => c.caseId);
@@ -264,6 +313,12 @@ export function renderReview(p: ReviewPackage): string {
   out.push(p.required > 0 ? `You must acknowledge ${p.required} change warning(s) to approve.` : "No change warnings were raised. That does not mean the change is safe: read the change list above.");
   out.push(CHANGE_FOOTER);
   if (p.rejectedRecords.length) out.push(`Records in the rules file that no longer verify and are ignored: ${p.rejectedRecords.join("; ")}`);
+  out.push("");
+  out.push("Variable slots (every slot not declared is FIXED to the sample's value; declare with --declare <slot>=<type>):");
+  for (const sl of listFieldSlots(p.draft.rule, LAYOUT_SAMPLES[p.layout].lines)) {
+    const d = p.draft.fieldDeclarations?.[sl.key];
+    out.push(`  ${sl.key.padEnd(6)} sample ${JSON.stringify(sl.sampleValues.join(" | ")).padEnd(16)} ${d ? `VARIES: ${describeDeclaration(d)}` : "fixed"}`);
+  }
   return out.join("\n");
 }
 
@@ -299,6 +354,7 @@ export async function runReview(argv: readonly string[], io: ReviewIo): Promise<
       ...(a.before !== undefined ? { beforeText: io.readText(a.before) } : {}),
       rulesText: io.readText(a.rules),
       now,
+      declarations: a.declarations,
     });
   } catch (e) {
     if (e instanceof ReviewError || e instanceof SyntheticDataError) {
@@ -335,17 +391,25 @@ export async function runReview(argv: readonly string[], io: ReviewIo): Promise<
   io.log("\n=== APPROVAL (type each answer; anything else aborts and nothing is written) ===");
   let name: string;
   try {
+    // The name comes FIRST: the person who confirms what may vary is the person who approves it.
+    name = (await io.ask("Approver: type your full name: ")).trim();
+    if (name.length < MIN_NAME) {
+      io.log("A name of at least 3 characters is required. Aborted: nothing was approved or written.");
+      return 1;
+    }
+    for (const [k, d] of Object.entries(pkg.draft.fieldDeclarations ?? {})) {
+      const typed = (await io.ask(`Slot ${k} may vary as ${describeDeclaration(d)}. Type ${k} to confirm: `)).trim();
+      if (typed !== k) {
+        io.log("Field declaration not confirmed. Aborted: nothing was approved or written.");
+        return 1;
+      }
+    }
     if (pkg.required > 0) {
       const ack = (await io.ask(`Type ${pkg.required} to confirm you have read the ${pkg.required} change warning(s) above: `)).trim();
       if (ack !== String(pkg.required)) {
         io.log("Warnings not acknowledged. Aborted: nothing was approved or written.");
         return 1;
       }
-    }
-    name = (await io.ask("Approver: type your full name: ")).trim();
-    if (name.length < MIN_NAME) {
-      io.log("A name of at least 3 characters is required. Aborted: nothing was approved or written.");
-      return 1;
     }
     const typed = (await io.ask(`To approve exactly this rule version, type its content hash prefix (${hash12}): `)).trim();
     if (typed !== hash12) {
@@ -363,7 +427,15 @@ export async function runReview(argv: readonly string[], io: ReviewIo): Promise<
     `(${pkg.validation.cases.length}/${pkg.validation.cases.length} cases) and acknowledgement of ${pkg.required} change warning(s); supersedes ${supersedesText}.`;
   let approved: RuleRecord;
   try {
-    approved = approve(pkg.draft, pkg.validation, name, scope, now);
+    // Re-make the declarations under the approver's own name, then re-run the (deterministic) complete gate.
+    let draft = pkg.draft;
+    let validation = pkg.validation;
+    if (Object.keys(pkg.draft.fieldDeclarations ?? {}).length > 0) {
+      const declared = declareFields(pkg.draft, pkg.draft.fieldDeclarations!, name, now);
+      validation = runValidationGate({ ...buildGateInput(pkg.draft.rule), fieldDeclarations: declared.fieldDeclarations! });
+      draft = recordValidation(declared, validation, now);
+    }
+    approved = approve(draft, validation, name, scope, now);
   } catch (e) {
     io.error(`approval refused by the lifecycle: ${e instanceof Error ? e.message : String(e)}`);
     return 1;

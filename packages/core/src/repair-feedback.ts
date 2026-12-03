@@ -9,8 +9,12 @@
  *    failures to a rule component.
  *  - Only the gate's own `caseLabel` and `failureDetail` text is passed through.
  *  - Output is bounded: at most MAX_FEEDBACK_ITEMS items and MAX_FEEDBACK_CHARS
- *    characters of canonical JSON. Over-size output throws; it is never silently
- *    shrunk past the item cap.
+ *    characters of canonical JSON. Since D56 (Claude Code, 4 Dec 2026) the complete
+ *    gate always runs, so structural failures (LS-template, LS-unexercised) are
+ *    listed first, each failureDetail is capped at DETAIL_CAP with a visible
+ *    "… [truncated]" marker, and cases that do not fit are COUNTED in an explicit
+ *    "OMITTED" summary item. Nothing is dropped silently. It still throws
+ *    (FeedbackTooLargeError) if not even one item fits.
  *  - Component attribution is omit-don't-guess: an id that cannot be resolved
  *    against the clean run yields no `component` key.
  *  - Pure and deterministic: identical ValidationResult gives byte-identical
@@ -21,6 +25,8 @@ import { canonicalJson, sha256Hex } from "./rule-hash.js";
 
 export const MAX_FEEDBACK_ITEMS = 20;
 export const MAX_FEEDBACK_CHARS = 4096;
+/** Per-item cap on failureDetail (D56); a longer detail is cut and marked "… [truncated]". */
+export const DETAIL_CAP = 400;
 
 export interface GateFeedbackItem {
   caseId: string;
@@ -90,8 +96,12 @@ export function serializeGateFeedback(result: ValidationResult): GateFeedback {
     }
   }
 
-  const failing: readonly ValidationCase[] = result.cases.filter((c) => !c.passed);
-  const items: GateFeedbackItem[] = failing.slice(0, MAX_FEEDBACK_ITEMS).map((c) => {
+  // (D56, Claude Code, 4 Dec 2026) the complete gate always runs. Feedback lists structural failures first (they explain the rest),
+  // then the others in gate order, as many as fit; anything left out is counted in an explicit summary item.
+  const STRUCTURAL = new Set(["LS-template", "LS-unexercised"]);
+  const allFailing: readonly ValidationCase[] = result.cases.filter((c) => !c.passed);
+  const failing = [...allFailing.filter((c) => STRUCTURAL.has(c.caseId)), ...allFailing.filter((c) => !STRUCTURAL.has(c.caseId))];
+  const toItem = (c: ValidationCase): GateFeedbackItem => {
     const component = attributeComponent(c.caseId, measurementIds, lineClassIds);
     return {
       caseId: c.caseId,
@@ -100,19 +110,33 @@ export function serializeGateFeedback(result: ValidationResult): GateFeedback {
       property: c.property,
       expectedState: c.expectedState,
       observedState: c.observedState,
-      failureDetail: c.failureDetail ?? "",
+      // Capped per item so one case cannot crowd out the rest; the cut is marked, never silent.
+      failureDetail: (c.failureDetail ?? "").length > DETAIL_CAP ? (c.failureDetail ?? "").slice(0, DETAIL_CAP) + " … [truncated]" : (c.failureDetail ?? ""),
       ...(component !== undefined ? { component } : {}),
     };
+  };
+  const summary = (omitted: number): GateFeedbackItem => ({
+    caseId: "OMITTED", caseLabel: `${omitted} further failing case(s) not listed (feedback size limit); fix the cases above first`,
+    kind: "baseline", property: "-", expectedState: "accepted", observedState: "refusal", failureDetail: "",
   });
+  const items: GateFeedbackItem[] = [];
+  const fits = (xs: GateFeedbackItem[], omitted: number) =>
+    canonicalJson({ ruleContentHash: result.ruleContentHash, failingCaseCount: allFailing.length, totalCaseCount: result.cases.length, items: omitted ? [...xs, summary(omitted)] : xs }).length <= MAX_FEEDBACK_CHARS;
+  for (const c of failing) {
+    if (items.length >= MAX_FEEDBACK_ITEMS - 1) break;
+    const next = [...items, toItem(c)];
+    if (!fits(next, failing.length - next.length)) break;
+    items.push(toItem(c));
+  }
+  if (items.length < failing.length) items.push(summary(failing.length - items.length));
+  if (items.length === 1 && failing.length > 0 && items[0]!.caseId === "OMITTED") throw new FeedbackTooLargeError(canonicalJson(toItem(failing[0]!)).length);
 
   const fb: GateFeedback = {
     ruleContentHash: result.ruleContentHash,
-    failingCaseCount: failing.length,
+    failingCaseCount: allFailing.length,
     totalCaseCount: result.cases.length,
     items,
   };
-  const size = canonicalJson(fb).length;
-  if (size > MAX_FEEDBACK_CHARS) throw new FeedbackTooLargeError(size);
   return fb;
 }
 

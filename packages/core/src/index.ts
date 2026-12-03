@@ -14,3 +14,4 @@ export * from "./repair-feedback.js";
 export * from "./repair-prompt.js";
 export * from "./repair-session.js";
 export * from "./repair-change.js";
+export * from "./line-template.js";

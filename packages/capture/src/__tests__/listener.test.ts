@@ -147,18 +147,31 @@ async function withListener(opts: Partial<Parameters<typeof createSpoolListener>
 }
 
 describe("RAW/9100 capture: failure isolation and limits", () => {
-  it("a job that makes the engine throw is quarantined, and the NEXT job is still processed", async () => {
-    // An approved, correctly hashed record whose hgb pattern lost its (?P<value>) group: it parses, but the engine
-    // throws RuleExpressionError on any CBC job. Before the hardening, that exception crashed the whole listener.
+  it("a record whose extract lost its (?P<value>) group is rejected at load (D52), so it can never throw mid-job", () => {
+    // Before D52 this approved, correctly hashed record loaded, and the engine threw RuleExpressionError on every
+    // CBC job; the per-job try/catch below is what kept the listener alive. Now the record is not even used.
     const broken = structuredClone(rules) as RuleRecord[];
     const cbc = broken.find((r) => r.rule.layoutId === "cbc")!;
     const ex = cbc.rule.lineClassifications.find((c) => c.kind === "extract")! as { lineMatchExpression: string };
     ex.lineMatchExpression = ex.lineMatchExpression.replace("(?P<value>", "(");
     broken[broken.indexOf(cbc)] = rehash(cbc);
-    await withListener({ records: broken }, async (send) => {
+    const { usable, rejected } = usableRecords(broken, "2026-12-04T00:00:00.000Z");
+    expect(usable.map((r) => r.rule.layoutId)).toEqual(["bmp"]);
+    expect(rejected.join(" ")).toMatch(/rule-cbc-v1/);
+  });
+  it("a job whose processing throws is quarantined, and the NEXT job is still processed", async () => {
+    // Fault injection: the clock throws exactly once, while the first job is being stored. Without the per-job
+    // try/catch (D48) that exception escaped the socket handler and could stop the listener.
+    let calls = 0;
+    const now = () => {
+      calls++;
+      if (calls === 2) throw new Error("injected storage fault");
+      return "2026-12-04T00:00:00.000Z";
+    };
+    await withListener({ now }, async (send) => {
       const a = await send(printout("cbc-clean"));
       expect(a).toMatchObject({ kind: "quarantined", reason: "processing-error" });
-      if (a.kind === "quarantined") expect(a.detail).toMatch(/RuleExpressionError/);
+      if (a.kind === "quarantined") expect(a.detail).toMatch(/injected storage fault/);
       const b = await send(printout("bmp-clean"));
       expect(b.kind === "processed" && b.result.state).toBe("accepted");
     });

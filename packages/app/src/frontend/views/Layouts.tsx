@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { RuleRecord, RuleStatus } from "@spoolgeist/core";
 import { useApp } from "../context.js";
 import { LAYOUT_SAMPLES } from "../demo/samples.js";
-import { approveRecord, exportRules, modifyRecord, revokeRecord, runGate, seedState } from "../state.js";
+import { approveRecord, declareRecordFields, exportRules, modifyRecord, MIGRATION_REASONS, reReview, revokeRecord, runGate, seedState } from "../state.js";
+import { FieldDeclarationsEditor, toDeclarations, type DeclState } from "../components/FieldDeclarationsEditor.js";
 import { href } from "../router.js";
 import { RULE, RuleTag, fmtDate, shortHash } from "../components/status.js";
 import { RuleSummary } from "../components/RuleSummary.js";
@@ -33,6 +34,8 @@ export function Layouts({ layoutId }: { layoutId: string | null }) {
   const [pending, setPending] = useState<Pending>(null);
   const [who, setWho] = useState("");
   const [note, setNote] = useState<string | null>(null);
+  const [decl, setDecl] = useState<Record<string, Record<string, DeclState>>>({});
+  const [declName, setDeclName] = useState("");
 
   const byLayout = new Map<string, RuleRecord[]>();
   for (const r of app.state.records) byLayout.set(r.rule.layoutId, [...(byLayout.get(r.rule.layoutId) ?? []), r]);
@@ -144,14 +147,35 @@ export function Layouts({ layoutId }: { layoutId: string | null }) {
                         <button className="btn btn-sm" onClick={() => setPending({ kind: "loosen", record: r })}>Simulate a careless edit</button>
                       </>}
                       {(r.status === "draft" || r.status === "validation-failed") && sample(r) && (
+                        <FieldDeclarationsEditor rule={r.rule} lines={sample(r)!} value={decl[r.contentHash] ?? {}} onChange={(v) => setDecl({ ...decl, [r.contentHash]: v })} name={declName} onName={setDeclName} />
+                      )}
+                      {(r.status === "draft" || r.status === "validation-failed") && sample(r) && (
                         <button className="btn btn-primary btn-sm" onClick={() => {
-                          const g = runGate(app.state, r, sample(r)!, app.now());
+                          const { declarations, errors } = toDeclarations(r.rule, sample(r)!, decl[r.contentHash] ?? {});
+                          if (errors.length) return setNote(errors.join("; "));
+                          let st = app.state;
+                          let rec = r;
+                          if (Object.keys(declarations).length > 0 || Object.keys(r.fieldDeclarations ?? {}).length > 0) {
+                            try {
+                              const d = declareRecordFields(st, rec, declarations, declName.trim(), app.now());
+                              st = d.state;
+                              rec = d.record;
+                            } catch (e) {
+                              return setNote((e as Error).message);
+                            }
+                          }
+                          const g = runGate(st, rec, sample(r)!, app.now());
                           app.setState(g.state);
                           setNote(g.result.passed ? "The gate passed. The rule still needs a named approval before it is used." : `The gate caught it: ${g.result.cases.filter((c) => !c.passed).length} case${g.result.cases.filter((c) => !c.passed).length === 1 ? "" : "s"} failed, so this rule cannot be approved.`);
                         }}>Run the gate</button>
                       )}
                       {r.status === "validated" && <button className="btn btn-primary btn-sm" onClick={() => { setWho(""); setPending({ kind: "approve", record: r }); }}>Approve…</button>}
-                      {r.status === "revoked" || r.status === "invalidated" ? <span className="small muted">No actions: this version is retired.</span> : null}
+                      {r.status === "invalidated" && MIGRATION_REASONS.has(r.invalidationReason ?? "") ? (
+                        <>
+                          <span className="small">{r.invalidationReason === "approval-predates-field-policy" ? "Approved before field policies existed, so it cannot run. Re-review it: declare what varies, run the gate, approve." : "Not a line template under the current engine, so it cannot run. Draft or repair a new version."}</span>
+                          {r.invalidationReason === "approval-predates-field-policy" && <button className="btn btn-primary btn-sm" onClick={() => { try { app.setState(reReview(app.state, r, app.now()).state); setNote("A new draft of the same rule was created. Declare what varies, run the gate, then approve it."); } catch (e) { setNote((e as Error).message); } }}>Re-review</button>}
+                        </>
+                      ) : r.status === "revoked" || r.status === "invalidated" ? <span className="small muted">No actions: this version is retired.</span> : null}
                     </div>
                   </article>
                 );

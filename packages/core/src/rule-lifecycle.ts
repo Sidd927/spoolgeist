@@ -11,7 +11,10 @@
  * Every function returns a NEW record; nothing is mutated. Time is passed in
  * by the caller. AI output can only ever enter as a draft (Property 10).
  */
-import { computeRuleHash } from "./rule-hash.js";
+import { canonicalJson, computeRuleHash } from "./rule-hash.js";
+import { policyHash, parseLineTemplate, type FieldDeclarations } from "./line-template.js";
+
+const sameName = (a: string | undefined, b: string) => (a ?? "").trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
 import type {
   ExtractionRule,
   ProposalSource,
@@ -67,7 +70,7 @@ export function recordValidation(record: RuleRecord, result: ValidationResult, n
   if (fresh !== record.contentHash || result.ruleContentHash !== fresh) {
     throw new LifecycleError("validation evidence does not belong to this exact rule content");
   }
-  const problem = evidenceProblem(result);
+  const problem = evidenceProblem(result) ?? policyEvidenceProblem(record, result);
   if (problem) throw new LifecycleError(problem);
   const status: RuleStatus = result.passed ? "validated" : "validation-failed";
   const failed = result.cases.filter((c) => !c.passed).map((c) => c.caseId);
@@ -99,7 +102,7 @@ export function canApprove(record: RuleRecord, validation: ValidationResult | un
     if (validation.runId !== record.validationRunId) reasons.push("validation evidence is not the record's latest run");
     if (!validation.passed) reasons.push("validation did not pass");
     if (validation.ruleContentHash !== record.contentHash) reasons.push("validation evidence is for different rule content");
-    const problem = evidenceProblem(validation);
+    const problem = evidenceProblem(validation) ?? policyEvidenceProblem(record, validation);
     if (problem) reasons.push(problem);
   }
   return { ok: reasons.length === 0, reasons };
@@ -115,6 +118,10 @@ export function approve(
   const name = approvedBy.trim();
   const check = canApprove(record, validation);
   if (!name) check.reasons.push("approver name is required");
+  // The person who decided what may vary is the person who approves it (or re-declares under their own name).
+  if (Object.keys(record.fieldDeclarations ?? {}).length > 0 && !sameName(record.fieldDeclarationsBy, name)) {
+    check.reasons.push(`the field declarations were made by ${JSON.stringify(record.fieldDeclarationsBy ?? "nobody named")}; the approver must be that person, or re-declare the fields under their own name`);
+  }
   if (check.reasons.length) throw new LifecycleError("approval refused: " + check.reasons.join("; "));
   const approved: RuleRecord = {
     ...record,
@@ -125,6 +132,7 @@ export function approve(
       ruleContentHash: record.contentHash,
       validationRunId: record.validationRunId!,
       scopeStatement,
+      ...(validation!.fieldPolicy ? { fieldPolicy: validation!.fieldPolicy, policyHash: validation!.policyHash! } : {}),
     },
     history: [...record.history, event(record, "approved", now, `Approved by ${name}`)],
   };
@@ -143,11 +151,39 @@ export function revoke(record: RuleRecord, by: string, reason: string, now: stri
   };
 }
 
+/** (D54, Claude Code, 4 Dec 2026) the gate must have run under exactly the record's human declarations, and its policy hash must hold. */
+function policyEvidenceProblem(record: RuleRecord, result: ValidationResult): string | null {
+  if (!result.fieldPolicy) return null;
+  if (result.policyHash !== policyHash(result.fieldPolicy)) return "validation evidence: field policy does not match its hash";
+  if (canonicalJson(result.fieldPolicy.declared) !== canonicalJson(record.fieldDeclarations ?? {})) return "validation evidence was produced under different field declarations";
+  return null;
+}
+
+/**
+ * (D54, Claude Code, 4 Dec 2026) a HUMAN declares which slots may vary. The rule text is unchanged (its hash and the AI proposal's
+ * provenance stay intact), but the record returns to draft: evidence and approval no longer apply.
+ */
+export function declareFields(record: RuleRecord, declarations: FieldDeclarations, by: string, now: string): RuleRecord {
+  if (record.status === "revoked") throw new LifecycleError("a revoked rule cannot be changed; draft a new one");
+  if (by.trim().length < 3) throw new LifecycleError("the person declaring fields must give their name (3 characters or more) first");
+  const { validationRunId: _v, approvalRecord: _a, invalidationReason: _i, ...rest } = record;
+  void _v; void _a; void _i;
+  const keys = Object.keys(declarations).sort();
+  return {
+    ...rest,
+    fieldDeclarations: declarations,
+    fieldDeclarationsBy: by.trim(),
+    status: "draft",
+    history: [...record.history, event(record, "modified", now, `Field declarations set by ${by.trim()}: ${keys.length ? keys.map((k) => `${k}=${declarations[k]!.type}`).join(", ") : "none (every slot fixed)"}; previous evidence and approval no longer apply`)],
+  };
+}
+
 /** Any edit produces a new draft: new hash, evidence and approval cleared. */
 export function modify(record: RuleRecord, rule: ExtractionRule, now: string, why: string): RuleRecord {
   if (record.status === "revoked") throw new LifecycleError("a revoked rule cannot be modified; draft a new one");
-  const { validationRunId: _v, approvalRecord: _a, invalidationReason: _i, ...rest } = record;
-  void _v; void _a; void _i;
+  // Declarations name slots by position; a changed rule may renumber them, so a human must declare again.
+  const { validationRunId: _v, approvalRecord: _a, invalidationReason: _i, fieldDeclarations: _d, ...rest } = record;
+  void _v; void _a; void _i; void _d;
   return {
     ...rest,
     rule,
@@ -160,7 +196,29 @@ export function modify(record: RuleRecord, rule: ExtractionRule, now: string, wh
 /** Re-hashes on load; a mismatch invalidates the record (storage tampering). */
 export function verifyIntegrity(record: RuleRecord, now: string): RuleRecord {
   const fresh = computeRuleHash(record.rule);
-  const approvalOk = record.status !== "active" || record.approvalRecord?.ruleContentHash === record.contentHash;
+  const ap = record.approvalRecord;
+  // Integrity FIRST: a record whose rule or approval no longer matches its hashes was tampered with or corrupted,
+  // and must be reported as such, never mistaken for a migration case below.
+  const intact = fresh === record.contentHash && (record.status !== "active" || ap?.ruleContentHash === record.contentHash);
+  // Migration: an INTACT active rule approved before line templates or field policies cannot run any more. It is
+  // invalidated with a reason that says what to do, instead of failing at processing time.
+  if (record.status === "active" && intact) {
+    const notTemplate = record.rule.lineClassifications.find((c) => !parseLineTemplate(c.lineMatchExpression, c.kind, c.kind === "extract" ? c.expectedUnit : undefined).ok);
+    const hasFields = record.rule.lineClassifications.some((c) => (parseLineTemplate(c.lineMatchExpression, c.kind).fields?.length ?? 0) > 0);
+    const reason = notTemplate ? "rule-not-a-line-template" : hasFields && !ap?.fieldPolicy ? "approval-predates-field-policy" : null;
+    if (reason) {
+      return {
+        ...record,
+        status: "invalidated",
+        invalidationReason: reason,
+        history: [...record.history, event(record, "invalidated", now, reason === "rule-not-a-line-template"
+          ? "The rule is not a line template under the current engine; it cannot run. Draft or repair a new version."
+          : "Approved before field policies existed; it cannot run. Re-review it: declare what varies, run the gate, approve.")],
+      };
+    }
+  }
+  const policyOk = !ap?.fieldPolicy || (ap.policyHash === policyHash(ap.fieldPolicy) && canonicalJson(ap.fieldPolicy.declared) === canonicalJson(record.fieldDeclarations ?? {}));
+  const approvalOk = record.status !== "active" || (ap?.ruleContentHash === record.contentHash && policyOk);
   if (fresh === record.contentHash && approvalOk) return record;
   if (record.status === "invalidated" || record.status === "revoked") return record;
   return {

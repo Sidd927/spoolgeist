@@ -64,9 +64,15 @@ describe("serializeGateFeedback", () => {
     const failing = r.cases.filter((c) => !c.passed);
     expect(fb.failingCaseCount).toBe(failing.length);
     expect(fb.totalCaseCount).toBe(r.cases.length);
-    expect(fb.items.map((i) => i.caseId)).toEqual(failing.map((c) => c.caseId).slice(0, MAX_FEEDBACK_ITEMS));
+    // Since D56: structural failures first, then gate order; whatever does not fit is counted in an OMITTED item.
+    const STRUCTURAL = ["LS-template", "LS-unexercised"];
+    const ordered = [...failing.filter((c) => STRUCTURAL.includes(c.caseId)), ...failing.filter((c) => !STRUCTURAL.includes(c.caseId))].map((c) => c.caseId);
+    const listed = fb.items.filter((i) => i.caseId !== "OMITTED").map((i) => i.caseId);
+    expect(listed).toEqual(ordered.slice(0, listed.length));
+    const omitted = fb.items.find((i) => i.caseId === "OMITTED");
+    expect(listed.length + (omitted ? Number(/^(\d+)/.exec(omitted.caseLabel)![1]) : 0)).toBe(failing.length);
     expect(fb.ruleContentHash).toBe(r.ruleContentHash);
-    for (const it of fb.items) expect(it.failureDetail).not.toBe("");
+    for (const it of fb.items) if (it.caseId !== "OMITTED") expect(it.failureDetail).not.toBe("");
   });
 
   it("yields zero items for a passing run", () => {
@@ -115,8 +121,15 @@ describe("serializeGateFeedback", () => {
     expect(fb.items[0]?.caseId).toBe("BL-x0");
   });
 
-  it("throws FeedbackTooLargeError when over the character bound", () => {
-    const big = mkCase("BL-big", false, { failureDetail: "x".repeat(MAX_FEEDBACK_CHARS) });
+  it("caps an oversized failureDetail with a visible marker instead of overflowing (D56)", () => {
+    const fb = serializeGateFeedback(mkResult([mkCase("BL-big", false, { failureDetail: "x".repeat(MAX_FEEDBACK_CHARS) })]));
+    expect(fb.items).toHaveLength(1);
+    expect(fb.items[0]!.failureDetail.endsWith(" … [truncated]")).toBe(true);
+    expect(fb.items[0]!.failureDetail.length).toBe(400 + " … [truncated]".length);
+  });
+
+  it("throws FeedbackTooLargeError when not even one item fits the character bound", () => {
+    const big = mkCase("BL-big", false, { caseLabel: "x".repeat(MAX_FEEDBACK_CHARS) });
     expect(() => serializeGateFeedback(mkResult([big]))).toThrow(FeedbackTooLargeError);
     try {
       serializeGateFeedback(mkResult([big]));

@@ -13,7 +13,7 @@
  * Each variant goes through the real ingestion + engine path and through the
  * search-based extractor that uses the same approved patterns (naive.ts).
  */
-import { compileExpression, normalizePrintout, runFullMatch, sha256Hex, type ExtractionRule, type ProcessingResult, type RuleRecord } from "@spoolgeist/core";
+import { compileExpression, normalizePrintout, parseLineTemplate, runFullMatch, sha256Hex, type ExtractionRule, type FieldDeclarations, type ProcessingResult, type RuleRecord } from "@spoolgeist/core";
 import { makeReport, process, type AppState } from "../state.js";
 import { naiveExtract } from "../naive.js";
 
@@ -61,11 +61,12 @@ export function rng(seed: number) {
 
 interface Anatomy {
   results: { line: number; vStart: number; vEnd: number; uStart: number; uEnd: number; raw: string; min?: number; max?: number; unit?: string }[];
-  variable: { line: number; pattern: string }[];
+  variable: { line: number; pattern: string; kind: "header" | "footer" | "ignore" | "extract"; index: number }[];
+  declarations: FieldDeclarations;
 }
 
 /** Where the values, units and variable template lines are, read from the clean result itself. */
-export function anatomy(rule: ExtractionRule, sample: readonly string[], clean: ProcessingResult): Anatomy {
+export function anatomy(rule: ExtractionRule, sample: readonly string[], clean: ProcessingResult, declarations: FieldDeclarations = {}): Anatomy {
   const results = clean.extractedValues.map((v) => {
     const cls = rule.lineClassifications.find((c) => c.kind === "extract" && c.measurementId === v.measurementId);
     const line = sample[v.provenance.lineNumber] ?? "";
@@ -88,9 +89,9 @@ export function anatomy(rule: ExtractionRule, sample: readonly string[], clean: 
     const cls = rule.lineClassifications[idx];
     if (!cls) return;
     const probe = (sample[i] ?? "").replace(/[0-9]/, (d) => String((Number(d) + 1) % 10));
-    if (runFullMatch(compileExpression(cls.lineMatchExpression), probe)) variable.push({ line: i, pattern: cls.lineMatchExpression });
+    if (runFullMatch(compileExpression(cls.lineMatchExpression), probe)) variable.push({ line: i, pattern: cls.lineMatchExpression, kind: cls.kind, index: idx });
   });
-  return { results, variable };
+  return { results, variable, declarations };
 }
 
 const pick = <T,>(r: () => number, xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
@@ -169,12 +170,35 @@ export function variant(cls: string, sample: readonly string[], a: Anatomy, r: (
       return lines;
     }
     case "identity": {
-      if (!a.variable.length) return null;
+      // (D58, Claude Code, 4 Dec 2026) a new patient, collection/print time and technician: only slots the approver DECLARED variable
+      // change, and only to valid values of the declared type. (Before 3 Dec: every digit of the line was randomised,
+      // producing "legitimate" printouts dated 4257-21-75 at 70:95, page 9 of 6.)
+      const decl = a.declarations;
+      let changed = false;
       for (const t of a.variable) {
-        const varied = lines[t.line]!.replace(/[0-9]/g, () => String(Math.floor(r() * 10)));
-        if (runFullMatch(compileExpression(t.pattern), varied)) lines[t.line] = varied;
+        const tpl = parseLineTemplate(t.pattern, t.kind);
+        if (!tpl.ok || !tpl.fields?.length) continue;
+        const m = runFullMatch(compileExpression(tpl.re2!), lines[t.line]!);
+        if (!m) continue;
+        let line = lines[t.line]!;
+        for (const f of [...tpl.fields].reverse()) {
+          const d = decl[`${t.index}:${f.name}`];
+          const o = m.groupOffsets[f.name];
+          if (!d || !o || o.start < 0) continue;
+          const old = line.slice(o.start, o.end);
+          const p2 = (n: number) => String(n).padStart(2, "0");
+          let v: string;
+          if (d.type === "date") {
+            const y = 2020 + Math.floor(r() * 7), mo = 1 + Math.floor(r() * 12), dd = 1 + Math.floor(r() * 28);
+            v = old.includes("/") ? `${p2(mo)}/${p2(dd)}/${y}` : `${y}-${p2(mo)}-${p2(dd)}`;
+          } else if (d.type === "time") {
+            v = `${p2(Math.floor(r() * 24))}${old.includes(":") ? ":" : ""}${p2(Math.floor(r() * 60))}`;
+          } else v = old.replace(/[0-9]/g, () => String(Math.floor(r() * 10)));
+          if (v !== old) { line = line.slice(0, o.start) + v + line.slice(o.end); changed = true; }
+        }
+        lines[t.line] = line;
       }
-      return lines;
+      return changed ? lines : null;
     }
     case "truncate": {
       // Cut the job at a random point after the last result line; the lost tail must hold some printed text.
@@ -204,7 +228,7 @@ export interface ClassResult {
 export function evaluateLayout(state: AppState, record: RuleRecord, sample: readonly string[], perClass: number, seed: number): ClassResult[] {
   const clean = process(state, makeReport(sample, "clean", "2026-12-01T00:00:00.000Z", "eval"));
   if (clean.state !== "accepted") throw new Error(`clean ${record.rule.layoutId} sample is not accepted: ${clean.state}`);
-  const anat = anatomy(record.rule, sample, clean);
+  const anat = anatomy(record.rule, sample, clean, record.fieldDeclarations ?? {});
   const required = record.rule.lineClassifications.filter((c) => c.kind === "extract" && c.required !== false).length;
   return CLASSES.map((cls) => {
     const r = rng(streamSeed(seed, record.rule.layoutId, cls.id));

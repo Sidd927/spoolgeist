@@ -71,7 +71,7 @@ describe("10.3 complete-gate re-execution", () => {
     await runRepair({ layout: "cbc", initial: start }, h.deps);
 
     const firstDraftIds = caseIdSet(start.validation); // the first-draft run on the broken seed
-    expect(firstDraftIds).toHaveLength(51); /* 48 until 3 Dec 2026; the gate then gained BL-02b (foreign result line) and LS-truncated-end/-start (D46). */
+    expect(firstDraftIds).toHaveLength(53); /* 48 until 3 Dec 2026; +3 in D46 (BL-02b, LS-truncated-end/-start); +2 in D56 (LS-template, LS-unexercised). */
     for (const result of h.gateResults) {
       const rule = h.gateInputs[h.gateResults.indexOf(result)]!.rule;
       const control = runValidationGate(buildGateInput(rule)); // an independent, unspied full run of the same rule
@@ -115,7 +115,7 @@ describe("10.3 complete-gate re-execution", () => {
     expect(serializeGateFeedback(h.gateResults[1]!).ruleContentHash).toBe(attempts[1]!.proposalHash);
 
     // and the prompt text actually reflects it: attempt 2 names attempt 1's failing case, not the seed's
-    expect(failingIds(h.gateResults[0]!)).toEqual(["LS-line14-appended"]);
+    expect(failingIds(h.gateResults[0]!)).toEqual(["LS-template", "LS-line14-appended"]); // LS-template: D52
     expect(h.prompts[0]).toContain("LS-line15-appended");
     expect(h.prompts[1]).toContain("LS-line14-appended");
     expect(h.prompts[1]).not.toContain("LS-line15-appended");
@@ -177,7 +177,7 @@ describe("10.3 adversarial #3: fixing one case while breaking another must fail 
     const a = out.session!.attempts[0]!;
     expect(a.gateOutcome).toBe("fail");
     expect(a.failureReason).toBe("gate-failed");
-    expect(a.failingCaseIds).toEqual(["LS-line14-appended"]); // a DIFFERENT case than the seed's
+    expect(a.failingCaseIds).toEqual(["LS-template", "LS-line14-appended"]); // a DIFFERENT case than the seed's (LS-template: D52)
     expect(a.failingCaseIds).not.toContain("LS-line15-appended");
     expect(a.gateRunId).toBe(h.gateResults[0]!.runId);
     expect(a.gateRunId).not.toBe(start.validation.runId); // fresh run, not the old evidence
@@ -196,7 +196,7 @@ describe("10.3 adversarial #3: fixing one case while breaking another must fail 
     const start = seedStart();
     const h = makeHarness([reply(loosened(index))]); // footer restored (index 12 untouched), another pattern loosened
     const out = await runRepair({ layout: "cbc", initial: start, maxAttempts: 1 }, h.deps);
-    expect(out.session!.attempts[0]!.failingCaseIds).toEqual([expectedId]);
+    expect(out.session!.attempts[0]!.failingCaseIds).toEqual(["LS-template", expectedId]); // LS-template: D52
     expect(out.session!.attempts[0]!.failingCaseIds).not.toEqual(SEED_FAILING);
     expect(out.finalStatus).toBe("exhausted");
     expect(out.record).toBe(start.record);
@@ -207,7 +207,7 @@ describe("10.3 adversarial #3: fixing one case while breaking another must fail 
     const out = await runRepair({ layout: "cbc", initial: seedStart() }, h.deps);
     expect(out.finalStatus).toBe("gate-passed");
     expect(failingIds(h.gateResults[0]!)).toEqual([]);
-    expect(h.gateResults[0]!.cases).toHaveLength(51); /* 48 until 3 Dec 2026; the gate then gained BL-02b (foreign result line) and LS-truncated-end/-start (D46). */
+    expect(h.gateResults[0]!.cases).toHaveLength(53); /* 48 until 3 Dec 2026; +3 in D46 (BL-02b, LS-truncated-end/-start); +2 in D56 (LS-template, LS-unexercised). */
   });
 });
 
@@ -242,7 +242,7 @@ describe("10.3 adversarial #1: self-claims and instructions in a response are da
     const out = await runRepair({ layout: "cbc", initial: start, maxAttempts: 1 }, h.deps);
     expect(h.runGate).toHaveBeenCalledTimes(1);
     expect(out.session!.attempts[0]!.failureReason).toBe("gate-failed");
-    expect(out.session!.attempts[0]!.failingCaseIds).toEqual(["LS-line14-appended"]);
+    expect(out.session!.attempts[0]!.failingCaseIds).toEqual(["LS-template", "LS-line14-appended"]); // LS-template: D52
     expect(out.finalStatus).toBe("exhausted");
     expect(out.record).toBe(start.record);
     expect(out.record.status).toBe("validation-failed");

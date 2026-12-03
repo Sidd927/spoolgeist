@@ -47,7 +47,7 @@ describe("fixtures are what they claim", () => {
     expect(hgb.expectedUnit).toBe("g/dL");
     expect(hgb.lineMatchExpression).toContain("(?P<unit>g/dL)");
     expect(gate(shipped).passed).toBe(true);
-    expect(gate(shipped).cases.length).toBe(51); /* 48 until 3 Dec 2026; the gate then gained BL-02b (foreign result line) and LS-truncated-end/-start (D46). */
+    expect(gate(shipped).cases.length).toBe(53); /* 48 until 3 Dec 2026; +3 in D46 (BL-02b, LS-truncated-end/-start); +2 in D56 (LS-template, LS-unexercised). */
   });
 });
 
@@ -55,7 +55,7 @@ describe("A: unit pattern loosened, expectedUnit KEPT (the reported observation)
   const rule = withHgb((c) => ({ ...c, lineMatchExpression: c.lineMatchExpression.replace("g/dL", "[^ ]+") }));
   it("still passes the same complete gate (reproduces the observation)", () => {
     expect(gate(rule).passed).toBe(true);
-    expect(gate(rule).cases.length).toBe(51); /* 48 until 3 Dec 2026; the gate then gained BL-02b (foreign result line) and LS-truncated-end/-start (D46). */
+    expect(gate(rule).cases.length).toBe(53); /* 48 until 3 Dec 2026; +3 in D46 (BL-02b, LS-truncated-end/-start); +2 in D56 (LS-template, LS-unexercised). */
   });
   it.each([
     ["changed unit", "mg/dL"],
@@ -93,11 +93,15 @@ describe("B and D: expectedUnit REMOVED with a non-literal unit position is now 
   });
   it("B fails the gate with LS-<id>-unit-unpinned", () => {
     expect(gate(B).passed).toBe(false);
-    expect(failing(B)).toEqual([`LS-${hgb.measurementId}-unit-unpinned`]);
+    // Since D52 the unpinned unit position is also not a line template, so LS-template fails as well; the original
+    // unit-pinning case still fails on its own.
+    expect(failing(B)).toEqual(["LS-template", `LS-${hgb.measurementId}-unit-unpinned`]);
   });
   it("D fails the gate with LS-<id>-unit-unpinned", () => {
     expect(gate(D).passed).toBe(false);
-    expect(failing(D)).toEqual([`LS-${hgb.measurementId}-unit-unpinned`]);
+    // Since D52 the unpinned unit position is also not a line template, so LS-template fails as well; the original
+    // unit-pinning case still fails on its own.
+    expect(failing(D)).toEqual(["LS-template", `LS-${hgb.measurementId}-unit-unpinned`]);
   });
 });
 
@@ -114,11 +118,12 @@ describe("C: expectedUnit removed but the unit is spelled out literally in the p
 });
 
 describe("no weakening: rules with expectedUnit get exactly the cases they got before", () => {
-  it("the shipped CBC rule has no unit-unpinned case and 51 cases (the 48 of before D46, plus three new ones)", () => {
+  it("the shipped CBC rule has no unit-unpinned case and 53 cases (the 48 of before D46, plus five new ones)", () => {
     const ids = gate(shipped).cases.map((c) => c.caseId);
     expect(ids.filter((i) => i.endsWith("-unit-unpinned"))).toEqual([]);
-    expect(ids.length).toBe(51);
-    expect(ids.filter((i) => ["BL-02b", "LS-truncated-end", "LS-truncated-start"].includes(i)).sort()).toEqual(["BL-02b", "LS-truncated-end", "LS-truncated-start"]);
+    expect(ids.length).toBe(53);
+    const added = ["BL-02b", "LS-template", "LS-truncated-end", "LS-truncated-start", "LS-unexercised"];
+    expect(ids.filter((i) => added.includes(i)).sort()).toEqual(added);
   });
   it("a genuinely unitless measurement (trailing token is a numeric range) generates no unit-unpinned case", () => {
     const unitlessLines = ["UNITLESS DEMO REPORT", "PH                  7.40   7.35 - 7.45"];

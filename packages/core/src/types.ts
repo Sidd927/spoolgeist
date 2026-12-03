@@ -39,15 +39,15 @@ export type LineClassification =
       plausibleRange?: { readonly min: number; readonly max: number };
     }
   /** Lines that MAY appear (blank lines, optional comments). Never required. */
-  | { kind: "ignore"; reason: string; lineMatchExpression: string }
+  | { kind: "ignore"; reason: string; lineMatchExpression: string; role?: import("./line-template.js").LineRole }
   /**
    * Structural lines. Each header and each footer classification must explain AT LEAST ONE line of the
    * report, or the report is refused ("missing-structural-line"): a printout cut off before its end marker,
    * or missing its title block, is incomplete. (Claude Code, 3 Dec 2026: before this, header/footer lines
    * were optional and a truncated printout with all its results was accepted.)
    */
-  | { kind: "header"; lineMatchExpression: string }
-  | { kind: "footer"; lineMatchExpression: string };
+  | { kind: "header"; lineMatchExpression: string; role?: import("./line-template.js").LineRole }
+  | { kind: "footer"; lineMatchExpression: string; role?: import("./line-template.js").LineRole };
 
 // ---------------------------------------------------------------------------
 // PlausibilityCheck
@@ -125,6 +125,9 @@ export interface ApprovalRecord {
   ruleContentHash: string;
   validationRunId: string;
   scopeStatement: string;
+  /** (D54, Claude Code, 4 Dec 2026) what each variable slot may hold (from the validation run), and its hash. Both are re-checked. */
+  fieldPolicy?: import("./line-template.js").FieldPolicy;
+  policyHash?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -141,6 +144,10 @@ export interface ProposalSource {
 
 export interface RuleRecord {
   rule: ExtractionRule;
+  /** (D54, Claude Code, 4 Dec 2026) slots a HUMAN declared variable (never the AI). Changing them returns the record to draft. */
+  fieldDeclarations?: import("./line-template.js").FieldDeclarations;
+  /** (D54, Claude Code, 4 Dec 2026) the named person who made the declarations; approval must be by the same person. */
+  fieldDeclarationsBy?: string;
   proposalSource?: ProposalSource;
   contentHash: string;
   status: RuleStatus;
@@ -194,6 +201,8 @@ export interface LineEntry {
   classificationId?: string;
   /** For ignored lines: header | footer | ignore. */
   matchedKind?: "extract" | "ignore" | "header" | "footer";
+  /** (D54, Claude Code, 4 Dec 2026) variable fields of the line (template fields), captured verbatim. */
+  fields?: readonly { name: string; text: string; start: number; end: number }[];
   /** Why a line is unexplained (e.g. no classification, tampered value, unit mismatch). */
   reason?: OffendingReason;
 }
@@ -261,6 +270,8 @@ export interface ProcessingResult {
   suspiciousContent?: readonly SuspiciousItem[];
   resolutionHint?: string;
   timeoutOccurred?: boolean;
+  /** (D55, Claude Code, 4 Dec 2026) things a person should know that did not block the result, e.g. an optional line that is absent. */
+  notes?: readonly { kind: "optional-line-absent"; classificationId: string; detail: string }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -291,6 +302,9 @@ export interface ValidationResult {
   passed: boolean;
   cases: readonly ValidationCase[];
   limitations: string;
+  /** (D54, Claude Code, 4 Dec 2026) the field policy every case was evaluated under, and its hash (also part of runId). */
+  fieldPolicy?: import("./line-template.js").FieldPolicy;
+  policyHash?: string;
 }
 
 // computeRuleHash lives in rule-hash.ts (re-exported from index.ts).

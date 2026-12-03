@@ -32,7 +32,8 @@ export const NOW = "2026-11-29T00:00:00.000Z";
 export const GOOD: string = RECORDINGS.cbc.responseText;
 /** The broken seed (fails ONLY gate case LS-line15-appended). */
 export const BROKEN: string = (brokenSeed as { responseText: string }).responseText;
-export const SEED_FAILING = ["LS-line15-appended"];
+// D52: the seed footer's ".*" is not a line template, so LS-template fails too, before the original case.
+export const SEED_FAILING = ["LS-template", "LS-line15-appended"];
 
 export const MOCK: ProviderInfo = { model: "mock", live: false };
 export const LIVE: ProviderInfo = { model: "live-model", live: true };

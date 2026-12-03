@@ -14,7 +14,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { LAYOUT_SAMPLES } from "../demo/samples.js";
-import { approveRecord, draftFromRecording, runGate, seedState } from "../state.js";
+import { approveRecord, declareRecordFields, draftFromRecording, runGate, seedState, SEED_DECLARATIONS } from "../state.js";
 import { evaluateLayout } from "../eval/corpus.js";
 
 const FULL = process.env.EVAL_FULL === "1";
@@ -28,7 +28,9 @@ describe("live-repaired CBC rule survives the adversarial corpus", () => {
   let s = seedState();
   const d = draftFromRecording(s, rec, T);
   s = d.state;
-  const g = runGate(s, d.draft!, LAYOUT_SAMPLES.cbc.lines, T);
+  const dec = declareRecordFields(s, d.draft!, SEED_DECLARATIONS.cbc, "Held-out test harness", T);
+  s = dec.state;
+  const g = runGate(s, dec.record, LAYOUT_SAMPLES.cbc.lines, T);
   const approved = approveRecord(g.state, g.record, "Held-out test harness", "in-memory evaluation only", T);
   const active = approved.state.records.find((r) => r.status === "active" && r.rule.layoutId === "cbc")!;
   const results = evaluateLayout(approved.state, active, LAYOUT_SAMPLES.cbc.lines, PER_CLASS, SEED);

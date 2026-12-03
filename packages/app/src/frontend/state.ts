@@ -7,7 +7,10 @@
 import {
   normalizePrintout,
   approve,
+  computeRuleHash,
   createDraft,
+  declareFields,
+  type FieldDeclarations,
   modify,
   parseRuleProposal,
   processWithRegistry,
@@ -33,6 +36,17 @@ export interface AppState {
 export const SEED_APPROVER = "Demo seed (pre-approved so the hosted demo starts with two layouts)";
 const SEED_TIME = "2026-11-28T00:00:00.000Z";
 
+/**
+ * (D54, Claude Code, 4 Dec 2026) what the demo seed's approver declares variable (a person's decision, not inferred): the patient code,
+ * collection and print dates and times, and the technician code. Ward, reference ranges and page count stay
+ * fixed to what the sample printed, so a different value is refused.
+ */
+export const SEED_DECLARATIONS: Record<"cbc" | "bmp" | "lipid", FieldDeclarations> = {
+  cbc: { "3:f0": { type: "code", width: 5 }, "3:f1": { type: "date" }, "3:f2": { type: "time" }, "4:f2": { type: "date" }, "4:f3": { type: "time" }, "11:f0": { type: "code", width: 2 } },
+  bmp: { "3:f0": { type: "code", width: 5 }, "3:f1": { type: "date" }, "3:f2": { type: "time" }, "4:f2": { type: "date" }, "4:f3": { type: "time" }, "11:f0": { type: "code", width: 2 } },
+  lipid: { "2:f0": { type: "code", width: 5 }, "2:f1": { type: "date" }, "2:f2": { type: "time" } },
+};
+
 export function sourceFromRecording(rec: DraftRecording) {
   return { kind: "recorded-ai" as const, model: rec.aiModel, recordedAt: rec.capturedAt, promptHash: rec.promptHash };
 }
@@ -49,8 +63,8 @@ export function seedState(): AppState {
     const rec = RECORDINGS[id];
     const parsed = parseRuleProposal(rec.responseText);
     if (!parsed.rule) throw new Error(`seed recording ${id} does not parse: ${parsed.errors.join("; ")}`);
-    const draft = createDraft(parsed.rule, sourceFromRecording(rec), SEED_TIME);
-    const v = runValidationGate({ rule: parsed.rule, sampleLines: LAYOUT_SAMPLES[id].lines, otherLayoutSamples: otherSamples(id), ranAt: SEED_TIME });
+    const draft = declareFields(createDraft(parsed.rule, sourceFromRecording(rec), SEED_TIME), SEED_DECLARATIONS[id], SEED_APPROVER, SEED_TIME);
+    const v = runValidationGate({ rule: parsed.rule, sampleLines: LAYOUT_SAMPLES[id].lines, otherLayoutSamples: otherSamples(id), ranAt: SEED_TIME, fieldDeclarations: draft.fieldDeclarations ?? {} });
     const validated = recordValidation(draft, v, SEED_TIME);
     const active = approve(validated, v, SEED_APPROVER, `Synthetic ${LAYOUT_SAMPLES[id].layoutName} reports only. Demo seed.`, SEED_TIME);
     state.records.push(active);
@@ -95,7 +109,7 @@ export function draftFromRecording(state: AppState, rec: DraftRecording, now: st
 
 export function runGate(state: AppState, record: RuleRecord, sampleLines: readonly string[], now: string): { state: AppState; record: RuleRecord; result: ValidationResult } {
   assertCurrent(state, record, "gate run");
-  const result = runValidationGate({ rule: record.rule, sampleLines, otherLayoutSamples: otherSamples(record.rule.layoutId), ranAt: now });
+  const result = runValidationGate({ rule: record.rule, sampleLines, otherLayoutSamples: otherSamples(record.rule.layoutId), ranAt: now, ...(record.fieldDeclarations ? { fieldDeclarations: record.fieldDeclarations } : {}) });
   const updated = recordValidation(record, result, now);
   return { state: { ...replace(state, record, updated), validations: { ...state.validations, [result.runId]: result } }, record: updated, result };
 }
@@ -129,6 +143,13 @@ export function approveRecord(state: AppState, record: RuleRecord, name: string,
     ),
   };
   return { state: next, record: active };
+}
+
+/** (D54, Claude Code, 4 Dec 2026) a person declares which slots may vary; the record returns to draft (gate and approval again). */
+export function declareRecordFields(state: AppState, record: RuleRecord, declarations: FieldDeclarations, by: string, now: string): { state: AppState; record: RuleRecord } {
+  assertCurrent(state, record, "field declaration");
+  const updated = declareFields(record, declarations, by, now);
+  return { state: replace(state, record, updated), record: updated };
 }
 
 export function revokeRecord(state: AppState, record: RuleRecord, name: string, reason: string, now: string): AppState {
@@ -165,12 +186,37 @@ export function loadState(storage: Pick<Storage, "getItem"> | undefined, now: st
     const raw = storage?.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as AppState;
-      if (s.version === 1 && Array.isArray(s.records)) return verifyAll(s, now);
+      if (s.version === 1 && Array.isArray(s.records)) return migrate(verifyAll(s, now));
     }
   } catch {
     /* corrupted storage: fall through to a fresh seed */
   }
   return seedState();
+}
+
+/**
+ * (D57, Claude Code, 4 Dec 2026) Migration. . Records approved before line templates or field policies were invalidated by
+ * verifyIntegrity (with a reason). The two DEMO SEED layouts are reproducible, so an invalidated seed record is
+ * replaced by a fresh seed approval; anything a visitor approved stays invalidated until they re-review it.
+ */
+export const MIGRATION_REASONS = new Set(["approval-predates-field-policy", "rule-not-a-line-template"]);
+function migrate(s: AppState): AppState {
+  const fresh = seedState();
+  let records = s.records;
+  let validations = s.validations;
+  for (const f of fresh.records) {
+    // Only an intact seed record (its rule still hashes to its approval) is replaced; tampering stays visible.
+    const old = records.find((r) => r.rule.layoutId === f.rule.layoutId && r.status === "invalidated" && MIGRATION_REASONS.has(r.invalidationReason ?? "") && r.approvalRecord?.approvedBy === SEED_APPROVER && computeRuleHash(r.rule) === r.approvalRecord?.ruleContentHash);
+    if (!old || records.some((r) => r.rule.layoutId === f.rule.layoutId && r.status === "active")) continue;
+    records = records.map((r) => (r === old ? f : r));
+    validations = { ...validations, [f.validationRunId!]: fresh.validations[f.validationRunId!]! };
+  }
+  return { ...s, records, validations };
+}
+
+/** (D57, Claude Code, 4 Dec 2026) start a fresh review of a migrated (invalidated) rule: same rule text, new draft, nothing declared. */
+export function reReview(state: AppState, record: RuleRecord, now: string): { state: AppState; record: RuleRecord } {
+  return modifyRecord(state, record, record.rule, now, "re-review after the field-policy migration");
 }
 
 export function saveState(storage: Pick<Storage, "setItem"> | undefined, state: AppState) {

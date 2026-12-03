@@ -190,11 +190,12 @@ describe("runRepair smoke", () => {
   });
 
   it("(feedback too large) attempt is recorded with honest sentinels, no provider call, record untouched", async () => {
-    // Inflate failureDetail on the (real) initial gate result so the serialised feedback exceeds the bound.
+    // Inflate the case LABELS on the (real) initial gate result so not even one feedback item fits the bound.
+    // (Since D56 an oversized failureDetail is capped with a visible marker instead, so the label is used here.)
     const bigGate = (input: GateInput): ValidationResult => {
       const r = runValidationGate(input);
       if (r.passed) return r;
-      return { ...r, cases: r.cases.map((c) => (c.passed ? c : { ...c, failureDetail: "x".repeat(MAX_FEEDBACK_CHARS) })) };
+      return { ...r, cases: r.cases.map((c) => (c.passed ? c : { ...c, caseLabel: "x".repeat(MAX_FEEDBACK_CHARS) })) };
     };
     const { deps, calls } = makeDeps([reply(GOOD)], { runGate: bigGate });
     const out = await runRepair({ layout: "cbc" }, deps);
@@ -236,7 +237,7 @@ describe("runRepair smoke", () => {
     }
     const bigGate = (input: GateInput): ValidationResult => {
       const r = runValidationGate(input);
-      return { ...r, cases: r.cases.map((c) => (c.passed ? c : { ...c, failureDetail: "x".repeat(MAX_FEEDBACK_CHARS) })) };
+      return { ...r, cases: r.cases.map((c) => (c.passed ? c : { ...c, caseLabel: "x".repeat(MAX_FEEDBACK_CHARS) })) };
     };
     const { deps, calls } = makeDeps([], { runGate: bigGate });
     const out = await runRepair({ layout: "cbc" }, deps);

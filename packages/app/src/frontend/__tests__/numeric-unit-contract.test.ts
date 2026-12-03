@@ -130,7 +130,8 @@ describe("unit contract: expectedUnit is enforced independently of the line patt
     it("so the gate FAILS this rule (LS-<id>-unit-unpinned) and it can never reach approval", () => {
       const g = gate(UNPINNED);
       expect(g.passed).toBe(false);
-      expect(g.cases.filter((c) => !c.passed).map((c) => c.caseId)).toEqual([`LS-${hgb.measurementId}-unit-unpinned`]);
+      // Since D52 the unpinned unit group (no expectedUnit, non-literal body) is not a line template either.
+      expect(g.cases.filter((c) => !c.passed).map((c) => c.caseId)).toEqual(["LS-template", `LS-${hgb.measurementId}-unit-unpinned`]);
     });
     it("a missing unit is still refused (the line no longer fits the pattern)", () => {
       expect(evaluateProposal(report(line("13.5", null)), UNPINNED).state).toBe("refusal");

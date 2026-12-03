@@ -118,11 +118,11 @@ export function parseRuleProposal(text: string): ProposalParseResult {
           break;
         }
         case "ignore":
-          lineClassifications.push({ kind: "ignore", reason: str(c, "reason", w), lineMatchExpression: pattern(c, "lineMatchExpression", w) });
+          lineClassifications.push({ kind: "ignore", reason: str(c, "reason", w), lineMatchExpression: pattern(c, "lineMatchExpression", w), ...roleField(c, w, errors) });
           break;
         case "header":
         case "footer":
-          lineClassifications.push({ kind: c.kind, lineMatchExpression: pattern(c, "lineMatchExpression", w) });
+          lineClassifications.push({ kind: c.kind, lineMatchExpression: pattern(c, "lineMatchExpression", w), ...roleField(c, w, errors) });
           break;
         default:
           errors.push(`${w}.kind must be one of extract | ignore | header | footer`);
@@ -169,6 +169,16 @@ export function parseRuleProposal(text: string): ProposalParseResult {
   };
 
   return errors.length ? { ok: false, errors } : { ok: true, rule, errors };
+}
+
+const ROLES = ["title", "identity", "column-header", "end-marker", "separator", "comment", "blank"] as const;
+function roleField(c: Record<string, unknown>, w: string, errors: string[]): { role?: (typeof ROLES)[number] } {
+  if (c.role === undefined) return {};
+  if (typeof c.role !== "string" || !(ROLES as readonly string[]).includes(c.role)) {
+    errors.push(`${w}.role must be one of ${ROLES.join(" | ")}`);
+    return {};
+  }
+  return { role: c.role as (typeof ROLES)[number] };
 }
 
 function isObj(v: unknown): v is Record<string, unknown> {

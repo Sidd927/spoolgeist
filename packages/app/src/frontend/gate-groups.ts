@@ -14,6 +14,7 @@ export interface GateGroup {
 }
 
 const GROUPS: { id: string; title: string; expectation: string; match: (id: string) => boolean }[] = [
+  { id: "structure", title: "The rule's own structure", expectation: "Every pattern is a line template (literal text, typed slots, no alternatives or wildcards), every declaration fits the sample, and every line kind appears in the sample.", match: (id) => id === "LS-template" || id === "LS-unexercised" },
   { id: "clean", title: "Clean printout and engine guarantees", expectation: "The clean sample is accepted, the same result comes back twice, every line is accounted for, and no AI is called.", match: (id) => id === "LS-00" || id === "BL-04" || id === "BL-05" || id === "BL-08" },
   { id: "appended", title: "Text slipped onto an existing line", expectation: "Words added to the end of any line must refuse the printout.", match: (id) => id.endsWith("-appended") },
   { id: "injected", title: "A foreign line inserted", expectation: "A line the rule has never seen, including a result line for a test it does not know, must refuse the printout.", match: (id) => id === "BL-02" || id === "BL-02b" },
