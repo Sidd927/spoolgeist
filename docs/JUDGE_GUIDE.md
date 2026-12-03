@@ -45,7 +45,7 @@ Reset anytime with Layouts, then "Reset demo".
 ```bash
 git clone https://github.com/Sidd927/spoolgeist && cd spoolgeist
 npm ci
-npm run typecheck && npm test        # 1,161 pass, 2 skipped (the report writer and a count printer; both run with EVAL_FULL=1)
+npm run typecheck && npm test        # 1,162 pass, 2 skipped (the report writer and a count printer; both run with EVAL_FULL=1)
 ```
 
 ### The printer port (TCP 9100)

@@ -79,7 +79,7 @@ It is reproducible in about 10 seconds, and CI enforces the zero (`docs/EVALUATI
 - A pure engine package (`re2js`, exact decimal comparison, a pure-TS SHA-256 so hashes match in Node and the browser).
 - React 19 + Vite as a static app on GitHub Pages; the engine runs in the visitor's browser.
 - A Node `net` print listener.
-- vitest + fast-check: **1,161 tests pass, 2 skipped** (the skips run only with `EVAL_FULL=1`: the full evaluation report writer and a count printer). They include property-based, adversarial, real-TCP integration, copy-honesty and hook-contract tests.
+- vitest + fast-check: **1,162 tests pass, 2 skipped** (the skips run only with `EVAL_FULL=1`: the full evaluation report writer and a count printer). They include property-based, adversarial, real-TCP integration, copy-honesty and hook-contract tests.
 
 ### How Kiro was used
 *Written to be exactly true. Kiro built the foundation. When the monthly credits ran out on 28 Nov, development continued in Claude Code against Kiro's spec. `PRIOR_WORK.md` records who did what, commit by commit.*
