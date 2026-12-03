@@ -7,18 +7,33 @@
  * <state dir>/<checkName>.json. Exits with the command's exit code, so a failing
  * check fails the hook.
  *
- * PROVENANCE OF A RUN. Kiro command hooks receive a JSON context on stdin; a
- * manual run from a terminal or script does not. The runner records which one
- * it saw (`via: "hook-stdin" | "direct" | "stdin-unparseable"`) so a status file
- * can distinguish an IDE-fired run from a hand-run one. PRIVACY: only the
- * context's KEY NAMES and short values of event/trigger/hook-named keys are
- * stored, never other values (paths, prompts). The stdin read is bounded
- * (400 ms) so a hook whose stdin never closes cannot hang the runner.
+ * PROVENANCE OF A RUN. Kiro 1.5.x command hooks receive a JSON context on stdin
+ * (`{session_id, hook_event_name, cwd, ...}`; PostFileSave adds `file_path`,
+ * UserPromptSubmit adds `prompt`, PostTaskExec adds `spec_name`, `task_name`,
+ * `task_success`). A manual run from a terminal does not. The runner records which
+ * one it saw (`via: "hook-stdin" | "direct" | "stdin-unparseable"`). `hook-stdin`
+ * means "a JSON hook context arrived on stdin"; a simulation can produce it too, so
+ * it is corroborating evidence, not proof. Kiro's own session store is the
+ * authoritative IDE-side record (see `node scripts/hooks/evidence.mjs --kiro`).
+ * PRIVACY: only the context's KEY NAMES, short values of event/trigger/hook-named
+ * keys, and a 12-hex-character SHA-256 prefix of `session_id` (to correlate with
+ * Kiro's session store without storing the id) are kept. Never paths or prompts.
+ * The stdin read is bounded (400 ms) so a hook whose stdin never closes cannot hang.
+ *
+ * INTERRUPTION (Claude Code, 3 Dec 2026). Kiro kills a hook's whole process group
+ * (SIGTERM, then SIGKILL after 2 s) when its timeout (default 60 s) expires. The
+ * runner therefore writes a RUNNING status before it starts the command, and on
+ * SIGTERM/SIGINT/SIGHUP it records INTERRUPTED before exiting. A run that was
+ * killed outright (SIGKILL) is left as RUNNING, which the reporter treats as
+ * incomplete, never as passed.
  *
  * State dir: .kiro/hooks/state (gitignored), or $SPOOLGEIST_HOOK_STATE_DIR (tests).
+ * Writing it cannot re-trigger a hook: Kiro fires PostFileSave only for files its
+ * agent writes through its file tools, and no hook matcher covers this directory.
  */
-import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -26,6 +41,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const stateDir = process.env.SPOOLGEIST_HOOK_STATE_DIR || path.join(root, ".kiro", "hooks", "state");
 const STDIN_TIMEOUT_MS = 400;
 const STDIN_MAX_BYTES = 1_000_000;
+/** Output kept in memory (rolling): enough for a 25-line tail of any test run. */
+const OUTPUT_KEEP_CHARS = 256 * 1024;
 
 /** Bounded read of stdin. Resolves "" immediately for a TTY; never waits longer than the timeout. */
 function readStdin() {
@@ -52,7 +69,10 @@ function readStdin() {
   });
 }
 
-/** Privacy-safe summary of the hook context: key names, plus short values only for event/trigger/hook keys. */
+/**
+ * Privacy-safe summary of the hook context: key names, short values only for
+ * event/trigger/hook keys, and a short hash of session_id. Never paths or prompts.
+ */
 export function summarizeHookContext(raw) {
   if (raw.trim() === "") return { via: "direct", hookContext: null };
   let parsed;
@@ -69,7 +89,31 @@ export function summarizeHookContext(raw) {
   for (const k of keys) {
     if (/event|trigger|hook/i.test(k) && typeof parsed[k] === "string") labels[k] = parsed[k].slice(0, 80);
   }
-  return { via: "hook-stdin", hookContext: { keys, labels, bytes: raw.length } };
+  const ctx = { keys, labels, bytes: raw.length };
+  if (typeof parsed.session_id === "string" && parsed.session_id !== "") ctx.sessionRef = sessionRef(parsed.session_id);
+  return { via: "hook-stdin", hookContext: ctx };
+}
+
+/** 12-hex-char SHA-256 prefix of a Kiro session id (compare with `evidence.mjs --kiro`). */
+export function sessionRef(sessionId) {
+  return createHash("sha256").update(sessionId).digest("hex").slice(0, 12);
+}
+
+/** Atomic write (temp file + rename), so a reader never sees a half-written status. */
+function writeStatus(name, status) {
+  mkdirSync(stateDir, { recursive: true });
+  const file = path.join(stateDir, `${name}.json`);
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(status, null, 2) + "\n");
+  renameSync(tmp, file);
+}
+
+function tailOf(output) {
+  return output
+    .split("\n")
+    .filter((l) => l.trim() !== "")
+    .slice(-25)
+    .join("\n");
 }
 
 async function main() {
@@ -78,29 +122,65 @@ async function main() {
     console.error("usage: node runner.mjs <checkName> <command> [args...]");
     process.exit(64);
   }
+  if (!/^[A-Za-z0-9._-]{1,64}$/.test(name)) {
+    console.error("checkName must be 1-64 characters of [A-Za-z0-9._-]");
+    process.exit(64);
+  }
   const provenance = summarizeHookContext(await readStdin());
-  const startedAt = new Date().toISOString();
-  const res = spawnSync(command, args, { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-  const output = `${res.stdout ?? ""}${res.stderr ?? ""}`;
-  const lines = output.split("\n").filter((l) => l.trim() !== "");
-  const tail = lines.slice(-25).join("\n");
-  const status = {
+  const base = {
     check: name,
-    ranAt: startedAt,
-    finishedAt: new Date().toISOString(),
+    ranAt: new Date().toISOString(),
     via: provenance.via,
     hookContext: provenance.hookContext,
     command: [command, ...args].join(" "),
-    passed: res.status === 0,
-    exitCode: res.status ?? -1,
-    summary: res.status === 0 ? "passed" : "FAILED",
-    tail,
   };
-  mkdirSync(stateDir, { recursive: true });
-  writeFileSync(path.join(stateDir, `${name}.json`), JSON.stringify(status, null, 2) + "\n");
-  if (res.status !== 0) console.error(`[${name}] FAILED (exit ${res.status})\n${tail}`);
-  else console.log(`[${name}] passed`);
-  process.exit(res.status ?? 1);
+  // Written BEFORE the command starts: a run that is killed still leaves evidence that it began.
+  writeStatus(name, { ...base, finishedAt: null, passed: false, exitCode: null, summary: "RUNNING", tail: "" });
+
+  let output = "";
+  let settled = false;
+  const child = spawn(command, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+  const collect = (chunk) => {
+    output += chunk;
+    if (output.length > OUTPUT_KEEP_CHARS) output = output.slice(-OUTPUT_KEEP_CHARS);
+  };
+  child.stdout.setEncoding("utf8").on("data", collect);
+  child.stderr.setEncoding("utf8").on("data", collect);
+
+  const finish = (status, exitWith) => {
+    if (settled) return;
+    settled = true;
+    writeStatus(name, { ...base, finishedAt: new Date().toISOString(), ...status });
+    if (!status.passed) console.error(`[${name}] ${status.summary} (exit ${status.exitCode ?? status.signal ?? "?"})\n${status.tail}`);
+    else console.log(`[${name}] passed`);
+    process.exit(exitWith);
+  };
+
+  for (const [sig, num] of [["SIGTERM", 15], ["SIGINT", 2], ["SIGHUP", 1]]) {
+    process.on(sig, () => {
+      try {
+        child.kill("SIGTERM");
+      } catch {
+        /* already gone */
+      }
+      finish(
+        { passed: false, exitCode: null, signal: sig, summary: "INTERRUPTED", tail: tailOf(output + `\n[runner] received ${sig}; the check did not finish (for a Kiro hook, usually its timeout)`) },
+        128 + num,
+      );
+    });
+  }
+
+  child.on("error", (e) => {
+    finish({ passed: false, exitCode: -1, summary: "FAILED", tail: tailOf(output + `\n[runner] could not start ${command}: ${e.message}`) }, 1);
+  });
+  child.on("close", (code, signal) => {
+    const exitCode = typeof code === "number" ? code : -1;
+    const passed = exitCode === 0;
+    finish(
+      { passed, exitCode, ...(signal ? { signal } : {}), summary: passed ? "passed" : "FAILED", tail: tailOf(output) },
+      passed ? 0 : exitCode > 0 ? exitCode : 1,
+    );
+  });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

@@ -7,7 +7,8 @@
       "action": {
         "type": "command",
         "command": "node scripts/hooks/runner.mjs release-check npm run release-check"
-      }
+      },
+      "timeout": 180
     }
   ]
 }
