@@ -13,12 +13,14 @@ Old hospital systems can often only *print* their results. Spoolgeist reads thos
 **Live demo:** https://sidd927.github.io/spoolgeist/ (static, runs entirely in your browser)
 
 ## Measured, not just claimed
-On the three synthetic layouts, with their real AI-drafted and approved rules, the evaluation ran **26,954 generated attacks** (text slipped onto lines, foreign lines, removed results, garbled values, swapped units, duplicate values, a second patient-ID line, implausible values, look-alike characters):
+On the three synthetic layouts, with their real AI-drafted and approved rules, the evaluation ran **29,944 generated attacks** (text slipped onto lines, foreign lines, removed results, garbled values, swapped units, duplicate values, a second patient-ID line, implausible values, look-alike characters, printouts cut off after their results):
 - **Accepted by Spoolgeist: 0.**
-- **"Succeeded" when the same patterns were applied as a search, the way most extractors apply them: 17,115 (63.5%).**
+- **"Succeeded" when the same patterns were applied as a search, the way most extractors apply them: 20,134 (67.2%).**
 - **Legitimate variants accepted: 9,000 of 9,000** (other values, patients and dates; CRLF and padded transport).
 
-The run is reproducible in about 10 seconds, and CI enforces the zero on every commit. Method and limits: [docs/EVALUATION.md](docs/EVALUATION.md). All data is synthetic, so this says nothing about real printouts.
+The evaluation has also caught a real defect. The "cut off after the results" class was added on 3 Dec 2026, and the engine of that date **accepted all 3,000** of its variants. The engine was fixed (header and footer lines are now required), and the figures above are after the fix. The history is in the report.
+
+The run is reproducible in about 10 seconds, and CI enforces the zero on every commit. Method and limits: [docs/EVALUATION.md](docs/EVALUATION.md). Most attack classes mirror mutations the gate itself tries, so this is a stress test of anticipated failures, not proof against unanticipated ones. All data is synthetic, so this says nothing about real printouts.
 
 > **Judges:** start with [docs/JUDGE_GUIDE.md](docs/JUDGE_GUIDE.md). It separates what runs in the browser, what runs locally, what is recorded or replayed, and what is not built.
 
@@ -58,7 +60,7 @@ job 1  882 bytes  sha256 8cf2f1a20953
 **Notes:**
 - **Printing from a real app:** you can add a printer of type "AppSocket/HP JetDirect" at `127.0.0.1:9100` with a generic text-only driver.
 - **Rules:** `examples/demo-rules.json` holds the app's two seeded rules. Use **Layouts → Export rules for the print listener** to include rules you approved yourself, then pass `--rules spoolgeist-rules.json`.
-- **Quarantine:** oversized, idle-timed-out and non-UTF-8 jobs are quarantined, never half-processed.
+- **Quarantine:** oversized, idle-timed-out, over-deadline (60 s in total) and non-UTF-8 jobs are quarantined, never half-processed. A job that fails during processing is quarantined, and the listener keeps serving. Concurrent connections are capped (16), and a stored rule that does not re-parse exactly is not used.
 - **Limits:** RAW has no acknowledgement, so "received" means the sender closed normally. Printer languages (PCL/PostScript escape codes) are refused, not interpreted.
 
 Older links (`#/process?r=…`, `#/onboard`, `#/rules`, `#/about`) still work and redirect to the new screens.
@@ -92,7 +94,7 @@ scripts/        record-drafts.ts (real model call), gate-recording.ts
 ```
 The engine produces exactly one of four states:
 - **accepted:** every line is explained and every value is plausible;
-- **refusal:** an unexplained line, a tampered value, a unit change or a missing measurement;
+- **refusal:** an unexplained line, a tampered value, a unit change, a missing measurement, or a missing header/footer line (a printout cut off at its end or start);
 - **review:** a duplicate or implausible value, which a human must decide;
 - **layout-mismatch:** no active rule recognises the printout.
 
@@ -117,13 +119,15 @@ npm run build && npm run preview -w packages/app
 - **What the gate checks:** a fixed suite of synthetic mutations. It does not prove a rule correct. Fields a rule declares variable (IDs, dates, reference ranges) accept any value of their shape.
 - **The hosted demo:** it replays **recorded** real model responses and makes no live AI calls. Two layouts are pre-approved by a clearly labelled demo seed. State lives in your browser's `localStorage`.
 - **Time limits:** the per-report time budget is checked between lines, not pre-emptively. The real bound is RE2's linear-time matching plus the input-size limits.
-- **Input format:** plain-text printouts only. Real print streams (PCL/PostScript, code pages, RAW port 9100 capture) are out of scope for this build.
+- **Input format:** plain-text printouts only. The RAW/9100 listener accepts UTF-8/ASCII text; printer languages (PCL/PostScript) and other code pages are refused or quarantined, not interpreted.
+- **Rules can still be broader than needed.** The gate requires each altered line to be the reason for the refusal (since 3 Dec 2026, after a measurement-shaped `ignore` pattern was shown to slip through). Even so, a pattern can accept values or text the gate does not try. Approval is a human judgement, and the change summary flags the broadening it can detect.
+- **Approval is not authentication, and the rule store is not signed.** A typed name binds approval to a content hash. Anyone who can write the rules file or the browser's `localStorage` can also rewrite the hash and the approval together.
 
 More detail: [docs/DECISIONS.md](docs/DECISIONS.md), [docs/EXECUTION_TRACKER.md](docs/EXECUTION_TRACKER.md).
 
 ## How it was built
-- **Kiro** produced the first spec and tasks 1–4.1, and later (2 Dec) steering, four hooks, the `ai-repair-loop` spec with its implementation, a release-hardening audit, and the review-and-approve CLI. The hooks' commands are verified; **their firing inside the Kiro IDE has not yet been observed** (see [docs/KIRO_HOOKS.md](docs/KIRO_HOOKS.md)). See [docs/AI_REPAIR_LOOP.md](docs/AI_REPAIR_LOOP.md) and [docs/KIRO_HOOKS.md](docs/KIRO_HOOKS.md).
-- When the Kiro credits ran out, development continued with **Claude Code**.
+- **Kiro** produced the first spec and tasks 1–4.1, and later (2 Dec) steering, four hooks, the `ai-repair-loop` spec with its implementation, a release-hardening audit, and the review-and-approve CLI. Kiro's own session records show two of the hooks firing inside the IDE 47 times on 2 Dec: the core-safety check 17 times, on the agent's writes to core files, and the release check 30 times, after spec tasks. The other two have not been observed firing. Evidence and method: [docs/KIRO_HOOKS.md](docs/KIRO_HOOKS.md). See also [docs/AI_REPAIR_LOOP.md](docs/AI_REPAIR_LOOP.md).
+- When the Kiro credits ran out, development continued with **Claude Code**. On 3 Dec, Claude Code ran an engineering-hardening pass: the truncation fix, the gate fix described above, lifecycle and print-listener fixes, and the hook investigation (decisions D45–D51).
 - Claude Code's commits name it in their messages. Kiro's task commits (Tasks 1, 2, 3.1 and 4.1) match the execution history Kiro wrote to `.kiro/specs/golden-path-application/tasks.meta.json`. See [PRIOR_WORK.md](PRIOR_WORK.md).
 
 ## Licence

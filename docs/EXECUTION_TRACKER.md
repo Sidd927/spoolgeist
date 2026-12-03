@@ -93,3 +93,16 @@ Spec: `.kiro/specs/golden-path-application/tasks.md` (Kiro; checkboxes are left 
 | CI | D42 (runtime audit blocks deploy), D43 (evaluation drift fails the build) |
 | Added | [JUDGE_GUIDE.md](JUDGE_GUIDE.md); rewritten [DEMO_SCRIPT.md](DEMO_SCRIPT.md) |
 
+
+## Engineering hardening, 3 Dec 2026 (Claude Code)
+| Item | Outcome | Decision |
+|---|---|---|
+| Baseline | branch `redesign/product-experience` at `eb81c55`, 31 commits ahead of `origin/main` (`5cad312`), never pushed; one uncommitted user probe line in `packages/core/src/index.ts` (left as found); 1,117 passed, 1 skipped | n/a |
+| Hooks | Kiro 1.5.49 contract read from its bundle. Kiro's session records show 47 executions on 2 Dec (core-safety 17, each after an agent write to a core file; release-readiness 30). The honesty guard and the failure report were not observed. Runner records RUNNING/INTERRUPTED; `evidence.mjs --kiro` added. No `via=hook-stdin` row exists or was fabricated. | D50 |
+| Truncation | a cut-off printout was accepted (3,000 of 3,000 in the new evaluation class); header and footer lines are now required | D45 |
+| Gate bypass | an over-broad `ignore` pattern passed the complete gate and then accepted an injected result line; altered lines must now be unexplained; BL-02b and truncation cases added (51 cases for the app's CBC rule) | D46 |
+| Lifecycle | inconsistent evidence refused; stale and duplicate approvals refused | D47 |
+| Print listener | failure isolation, per-job deadline, connection cap, re-parse at load | D48 |
+| Evaluation | independent per-layout and per-class streams; truncation class; 0 of 29,944 unsafe accepted; 9,000 of 9,000 benign; held-out repaired rule 0 of 9,974 | D49 |
+| Change summary | `structural-relaxed` warning | D51 |
+| Dependencies | unused `hono`, `@hono/node-server` and `zod` removed | n/a |

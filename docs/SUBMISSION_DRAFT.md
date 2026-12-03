@@ -48,12 +48,15 @@ We wanted to resurrect the printer port without inheriting that failure: a syste
    - other layouts;
    - oversized input.
 
-   Each must be refused or sent to a person, and the clean printout must be accepted. Our three layouts face 42–48 cases each.
+   - a printout cut off at its end or start;
+   - a result line for a test the rule does not know.
+
+   Each must be refused or sent to a person, and the clean printout must be accepted. For a refusal to count, the altered line itself must be the line left unexplained. Our three layouts face 45–51 cases each.
 3. **A person approves it, by name.** Approval is bound to the rule's SHA-256 content hash. Change one character and the approval is void. The engine re-hashes the rule on every run.
 4. **Deterministic, zero-AI reading from then on.** Every line must match an approved pattern *from its first character to its last* (RE2, linear time). Anything unexplained refuses the whole report, and the line is shown in the margin with the app's only ghost. Duplicate or implausible values go to a person. Values stay the exact printed decimals.
 5. **The printer port itself.** A local RAW/AppSocket listener on TCP 9100 accepts real print jobs.
    - It keeps the raw bytes under their SHA-256 and decodes strictly.
-   - It quarantines oversized, idle or undecodable jobs.
+   - It quarantines oversized, idle, over-deadline or undecodable jobs, and a job that fails in processing, without stopping the listener.
    - It checks each job with the approved rules and prints the verdict, always with `AI calls: 0`.
 
 **Try it in 3 minutes** (or read [docs/JUDGE_GUIDE.md](docs/JUDGE_GUIDE.md), which also covers the local repair, review and print-port demos with no credentials):
@@ -62,9 +65,10 @@ We wanted to resurrect the printer port without inheriting that failure: a syste
 - Then take the guided demo: refusal, provenance, an unknown layout, teaching it (recorded AI draft, then the gate, then your approval), and the next patient read with zero AI.
 
 **Measured, not just claimed:**
-- **26,954** generated attacks on three layouts, using their real AI-drafted rules: **0 accepted**.
-- The same patterns applied as a search "succeeded" on **63.5%**.
+- **29,944** generated attacks on three layouts, using their real AI-drafted rules: **0 accepted**.
+- The same patterns applied as a search "succeeded" on **67.2%**.
 - **9,000 of 9,000** legitimate variants were accepted.
+- The evaluation found a real defect: printouts cut off after their results were **accepted, 3,000 of 3,000**, until the 3 Dec fix (header and footer lines are now required). The report keeps that history.
 
 It is reproducible in about 10 seconds, and CI enforces the zero (`docs/EVALUATION.md`, with its limits stated).
 
@@ -75,7 +79,7 @@ It is reproducible in about 10 seconds, and CI enforces the zero (`docs/EVALUATI
 - A pure engine package (`re2js`, exact decimal comparison, a pure-TS SHA-256 so hashes match in Node and the browser).
 - React 19 + Vite as a static app on GitHub Pages; the engine runs in the visitor's browser.
 - A Node `net` print listener.
-- vitest + fast-check: **1,117 tests pass, 1 skipped** (the skip is the full evaluation report writer, which runs only with `EVAL_FULL=1`), including property-based, adversarial, real-TCP integration and copy-honesty tests.
+- vitest + fast-check: **1,161 tests pass, 2 skipped** (the skips run only with `EVAL_FULL=1`: the full evaluation report writer and a count printer). They include property-based, adversarial, real-TCP integration, copy-honesty and hook-contract tests.
 
 ### How Kiro was used
 *Written to be exactly true. Kiro built the foundation. When the monthly credits ran out on 28 Nov, development continued in Claude Code against Kiro's spec. `PRIOR_WORK.md` records who did what, commit by commit.*
@@ -91,11 +95,11 @@ It is reproducible in about 10 seconds, and CI enforces the zero (`docs/EVALUATI
 - **Kiro implemented** tasks 1 (monorepo and toolchain), 2 (domain types), 3.1 (the RE2 expression runner) and 4.1 (the layout detector), plus a first draft of 5.1 (the extraction engine). That draft is committed unmodified as `5021208`. Kiro's execution history for these tasks is in `.kiro/specs/golden-path-application/tasks.meta.json`.
 - **Property-based testing (Kiro).** Kiro wrote fast-check properties for the expression runner (Property 11: unsafe RE2 constructs are always rejected at compile time; Property 12: timeout handling), ran them and recorded them as passed. Property tests then became the backbone of the project: every safety claim in the engine has a property behind it.
 - **Steering.** Five files in `.kiro/steering/` (product, safety, workflow, code conventions, architecture). The safety file states the rule "never weaken a validator, gate case or engine refusal to make a test, feature or deadline easier" and the definition of done, and they were in the agent's context for the work below. We cannot show a single before-and-after output change from them, so we do not claim one.
-- **Agent hooks.** Four hooks in `.kiro/hooks/`: core tests on a core save, the frontend honesty tests on a frontend save, a failure report on each prompt, and a release check after a task. Each command was verified by running it through its runner, on a success path and a failure path (see the table in `docs/KIRO_HOOKS.md`). **We have not yet observed Kiro's IDE firing any of them**, and we say so rather than claim it.
-- **A second spec, `ai-repair-loop`, specified and implemented in Kiro.** When an AI-drafted rule fails the gate, a bounded loop feeds the real failing cases back to the model and challenges the correction with the complete gate again. A model can never approve its own rule. Kiro wrote requirements, design and tasks, then implemented them with its spec-task-execution sub-agent, including property-based tests. One real run was recorded: one model call, the gate passed 48 of 48. The model had also broadened four value patterns beyond the fix, so the tool prints a change summary with warnings, and the repaired rule on our held-out corpus had 8,977 unsafe variants and 0 accepted.
+- **Agent hooks.** Four hooks in `.kiro/hooks/`: core tests on a core save, the frontend honesty tests on a frontend save, a failure report on each prompt, and a release check after a task. Each command was verified by running it through its runner, on a success path and a failure path. **Kiro's own session records show two of them firing inside the IDE**: the core-safety check 17 times, each right after Kiro's agent wrote a core file, and the release check 30 times, after spec tasks, all on 2 Dec. The failure report and the honesty guard have **not** been observed firing. `docs/KIRO_HOOKS.md` classifies every claim by its source, and `node scripts/hooks/evidence.mjs --kiro` reproduces it on the machine that ran Kiro.
+- **A second spec, `ai-repair-loop`, specified and implemented in Kiro.** When an AI-drafted rule fails the gate, a bounded loop feeds the real failing cases back to the model and challenges the correction with the complete gate again. A model can never approve its own rule. Kiro wrote requirements, design and tasks, then implemented them with its spec-task-execution sub-agent, including property-based tests. One real run was recorded: one model call, and the gate passed 48 of 48 (the gate of that date; the same rule passes today's 51). The model had also broadened four value patterns beyond the fix, so the tool prints a change summary with warnings. On our held-out corpus the repaired rule faced 9,974 unsafe variants and accepted 0. One success is not a reliability measurement.
 - **A hardening audit and a review path, in Kiro.** The audit found a real gate defect (an extract with no pinned unit passed the gate and the engine accepted `g/dL` read as `mg/dL`); it was fixed with a new gate case and a test that fails without the fix. A review-and-approve CLI now shows the diff against the failed draft and against the rule it would replace, explains each warning, and approves only through the real lifecycle after typed confirmations. Typed confirmations are not authentication, and a determined local actor can drive them.
 - **MCP, powers, custom agents, Kiro CLI/Web.** None. We used the Kiro IDE (spec, steering, hooks, agent and its task sub-agent) only.
-- **What surprised us.** The unit-pinning gap sat behind a passing gate with 47 cases. Reading the gate's own cases against the engine's behaviour found it; a passing gate had looked like a finished one.
+- **What surprised us.** The unit-pinning gap sat behind a passing gate with 47 cases. Reading the gate's own cases against the engine's behaviour found it; a passing gate had looked like a finished one. It happened again on 3 Dec, in a Claude Code audit: a rule with one extra measurement-shaped `ignore` pattern passed the complete gate and then accepted an injected result line, because a refusal for an unrelated reason had counted as a pass. The gate now requires the altered line itself to be the reason.
 
 **Other AI used:**
 - **In the product:** the rule drafts were produced by a real model (`claude-sonnet-5-5`) from the exact prompt in `onboarding-prompt.ts`. They were captured once with `scripts/record-drafts.ts` and stored unedited, with the prompt's SHA-256. The hosted demo replays them and makes no live AI calls.

@@ -28,12 +28,46 @@ This covers the hosted static demo and the core library. It is a prototype revie
 
 ## Print listener (packages/capture)
 - **Binding:** it binds to **127.0.0.1 by default**. Exposing it on a network needs an explicit `--host`, and it has **no authentication**: anyone who can reach the port can submit jobs. Use it only on a trusted, isolated segment, and only with synthetic data.
-- **Size and time:** jobs are capped at 64 KB and a 10 s idle time. Oversized, idle, empty and non-UTF-8 jobs are quarantined, not processed.
+- **Size and time:** jobs are capped at 64 KB, a 10 s idle time and (since 3 Dec) a 60 s absolute deadline. Oversized, idle, over-deadline, empty and non-UTF-8 jobs are quarantined, not processed. Concurrent connections are capped at 16.
+- **Failure isolation (3 Dec):** an exception while processing or storing one job quarantines that job (`processing-error`); the listener keeps serving.
 - **Storage:** raw bytes are written before any processing, named by timestamp and SHA-256 (no client-controlled paths), with mode 0600, in a 0700 directory.
-- **Rules file:** records that fail hash verification are ignored and reported. A rules file is trusted only as far as its approvals: it carries approver names but no signatures.
+- **Rules file:** records that fail hash verification, or (since 3 Dec) do not re-parse to exactly the same canonical rule, are ignored and reported. A rules file is trusted only as far as its approvals: it carries approver names but no signatures, so anyone who can write it can rewrite a rule, its hash and its approval together.
 - **No AI and no network calls** on this path.
 
+## Engineering hardening review (Claude Code, 3 Dec 2026)
+Every finding was demonstrated by a failing probe before it was fixed. Each fix has regression tests that fail on the previous code. Decisions D45–D51.
+
+| Finding | Severity | Status | Evidence |
+|---|---|---|---|
+| **Gate bypass by absorption.** Mutation cases counted any refusal as a pass. The shipped CBC rule plus one `ignore` pattern `[A-Z ()]+ +[0-9.]+ +.*` passed the complete gate and, once approved, accepted a CBC printout with an injected `POTASSIUM (K) 9.9 mmol/L` line. | High: the gate is the main defence against over-broad AI rules | Fixed (D46): the altered line itself must be unexplained; new case BL-02b | `structural-absorption.test.ts` |
+| **Truncated printouts accepted.** A print job cut off after its last result (end marker lost) was accepted, in 3,000 of 3,000 evaluation variants. | High: silent loss of whatever followed the cut | Fixed (D45): header and footer lines are required; gate cases LS-truncated-end and -start; evaluation class added | `structural-absorption.test.ts`, `docs/EVALUATION.md` |
+| **Self-contradictory validation evidence accepted.** `{passed: true}` with failing or zero cases could validate a rule. Reachable only by code that builds results by hand. | Medium (defence in depth) | Fixed (D47) | same file |
+| **Duplicate approval revoked the new rule.** Approving the same reviewed draft twice left the layout with no rule and wrote a misleading audit entry. Fails closed. | Medium (correctness of the audit trail) | Fixed (D47) | `stale-review.test.ts` |
+| **Listener availability.** One failing job could stop the listener. A trickling sender held a connection open indefinitely. Connections were unbounded. An invalid stored pattern was accepted at load. | Medium (local, 127.0.0.1 by default) | Fixed (D48) | `listener.test.ts` |
+| **Hook check name could escape the state directory** (`runner.mjs ../x`). | Low (local developer tool) | Fixed (D50) | `hook-runner.test.ts` |
+| Unused runtime dependencies (`hono`, `@hono/node-server`, `zod`) widened the audited runtime surface | Low | Removed | `package.json` |
+
+**Checked, no defect found:**
+- ReDoS: RE2 only, and patterns are capped at 300 characters.
+- Duplicate measurement ids: rejected by the parser.
+- Concatenated reports go to review.
+- Decimals: the 71-test contract.
+- Unit mismatch and unpinned units: D25.
+- Approval replay after a change: the engine re-hashes on every run.
+- Prompt fencing in the repair prompt: line breaks, backticks and fence markers are neutralised.
+- Accidental live AI calls: `--live` is required.
+- Secrets in the bundle, the tree and the history: none found.
+- Unsafe HTML rendering: none.
+- Provider endpoints in the browser bundle: none.
+
+**Accepted risks (documented, not fixed):**
+- Approval is a typed name, not authentication, and rule stores are not signed.
+- Line order is not enforced: a footer that appears before the results is accepted, provided every required line is present.
+- A rule's own patterns can be broader than its sample within the space the gate does not mutate, for example values of the right shape or fields declared variable. A footer like `PAGE [0-9]+ OF [0-9]+` accepts `PAGE 1 OF 2`, unless the rule also requires a last-page end marker, as the demo rules do with `*** END OF REPORT ***`.
+- Raw print jobs are kept indefinitely in the spool directory (mode 0600).
+- Hook status files keep the last 25 lines of test output, locally and gitignored.
+
 ## Not covered
-- Real print streams (PCL, PostScript, code pages) and RAW port 9100 capture.
+- Printer languages (PCL, PostScript) and non-UTF-8 code pages: refused or quarantined, not interpreted.
 - Multi-user deployment, authentication and tamper-evident audit logs.
 - Real patient data. Use synthetic data only.

@@ -65,7 +65,7 @@ Both became tests. That is the difference I felt between this and vibe coding: t
 
 I added five steering files: product, safety, workflow, code conventions and architecture. The safety one says never to weaken a validator, gate case or engine refusal to make a test or a deadline easier. I can't point to one output that changed because of them, so I won't claim a dramatic save. What I can say is that they were in front of the agent while it worked on the safety-critical code.
 
-I also added four hooks (core tests on save, the frontend honesty tests on save, a failure report on each prompt, a release check after a task). I ran each command through its runner and watched it pass and fail; for instance, a banned phrase injected into a rendered view made the honesty tests fail and the runner report it. What I have **not** yet seen is the Kiro IDE firing them on its own, so I'm not claiming that.
+I also added four hooks (core tests on save, the frontend honesty tests on save, a failure report on each prompt, a release check after a task). I ran each command through its runner and watched it pass and fail; for instance, a banned phrase injected into a rendered view made the honesty tests fail and the runner report it. Later I went looking for proof that the IDE had fired them on its own. Kiro's own session records show two of them did: the core tests ran 17 times, each right after Kiro's agent wrote a core file, and the release check ran 30 times after spec tasks. I have no such record for the other two, so I don't claim them.
 
 The second spec was the repair loop: when the AI's drafted rule fails the gate, feed the failing cases back and try again, with the full gate each time and never an auto-approval. One real run fixed the rule in a single call, but the model also loosened four patterns beyond the fix. The gate still passed. That is why the tool prints what changed, and why a person approves the exact version. A later hardening pass in Kiro found a genuine gate gap (a missing unit pin) and fixed it with a test that fails without the fix.
 
@@ -80,12 +80,12 @@ When the engine was done, I tried to break it the way a sceptical reviewer would
 1. **An injected second `PATIENT ID` line was accepted.** Each line was individually "explained", so the report passed with two patient identities. Now a fixed-text line may repeat only word for word. A variant goes to a person, and the gate attacks every rule this way.
 2. **Real print streams were refused entirely.** CRLF line endings and right-padded lines failed the whole-line match. Strictness that refuses normal input isn't safety, it's brokenness. An ingestion step now normalises *only* line endings and padding, reports what it changed, and never touches anything inside a line.
 
-Then I measured it. Across three synthetic layouts and their AI-drafted, approved rules, I generated **26,954 tampered printouts**:
+Then I measured it. Across three synthetic layouts and their AI-drafted, approved rules, I generated **29,944 tampered printouts**:
 - Spoolgeist accepted **0**.
-- The *same patterns used as a search* "succeeded" on **63.5%**.
+- The *same patterns used as a search* "succeeded" on **67.2%**.
 - **9,000 of 9,000** legitimate variants (new values, patients, dates, CRLF) were accepted.
 
-CI enforces the zero on every commit.
+CI enforces the zero on every commit. That zero was not always true. A later audit added one more attack class: a print job cut off after its results. The engine **accepted all 3,000**, because header and footer lines had been optional. Now they are required, and the report keeps that history. The same audit found that the gate could be fooled. A rule with one extra, broad "ignore" pattern was refused for an unrelated reason while it silently absorbed the altered line, and the gate counted that refusal as a pass. Now the altered line itself has to be the reason.
 
 All data is synthetic, and none of this says anything about real lab printouts. It is evidence about one design choice: search versus explain-every-line.
 

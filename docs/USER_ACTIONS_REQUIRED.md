@@ -1,6 +1,6 @@
 # Actions only you can take
 
-**Last updated:** 2 Dec 2026, 15:30 IST (Kiro session). Branch `redesign/product-experience`; nothing is pushed, merged or deployed.
+**Last updated:** 3 Dec 2026 (Claude Code engineering-hardening session). Branch `redesign/product-experience`; nothing is pushed, merged or deployed.
 
 **Deadline:** submissions close **Fri 4 Dec 2026, 2:00 PM PT** (Sat 5 Dec, 03:30 IST). There are no extensions.
 
@@ -13,13 +13,7 @@ Items are ordered by urgency. "Blocks" says what cannot happen until the item is
 
 ## Requires you (in this order)
 1. **Merge and deploy first (blocks everything else).** The live site and `main` still hold the earlier build, and `main` has no steering, hooks or `ai-repair-loop` spec in `/.kiro`. Judges see `main`. Review `redesign/product-experience`, then tell me exactly "merge and deploy" (I will not do it unprompted). After the deploy, confirm on the live overview page that "Loosen one pattern" exists, and run the judge-guide paths once.
-2. **Hook evidence in the IDE (about 10 minutes, do it before merging so the evidence file is in the commit).** All four hooks, in Kiro itself:
-   1. Open `packages/core/src/index.ts`, add a blank line, **save with ⌘S**, wait 15 s.
-   2. Open `packages/app/src/frontend/views/HowItWorks.tsx`, add a trailing space in text only, save, wait 15 s. Undo and save again.
-   3. Send me any chat message (this exercises the UserPromptSubmit reporter).
-   4. Complete any one spec task from Kiro's task view (PostTaskExec).
-   5. Run `node scripts/hooks/evidence.mjs` and paste me the output. A row is proven only if it shows `via=hook-stdin`. Revert the edits (`git checkout -- packages`). Details and the failure-path probe: [KIRO_HOOKS.md](KIRO_HOOKS.md).
-   If a row stays `via=direct` or unchanged, tell me and I will investigate; the write-up already says "configured, not observed".
+2. **Hook evidence in the IDE (optional, about 10 minutes).** Kiro's own session records already show two hooks firing 47 times on 2 Dec (core-safety and release-readiness); run `node scripts/hooks/evidence.mjs --kiro` to see them. **Saving in the editor (⌘S) does not fire these hooks** in Kiro 1.5.49: `PostFileSave` fires only when *Kiro's agent* writes a file with its file tools. To add `via=hook-stdin` evidence from the current runner, and to try the two unobserved hooks, follow "Remaining manual verification" in [KIRO_HOOKS.md](KIRO_HOOKS.md) in a **new** Kiro agent session. Also remove the temporary probe comment at the end of `packages/core/src/index.ts` (`git checkout -- packages/core/src/index.ts`); it is still uncommitted.
 3. **Run the review CLI as the human (5 minutes).** In an interactive terminal: `npm run review:demo` to read it, then `node scripts/review-repair.ts packages/app/src/frontend/demo/recordings/cbc-repair1.json --out /tmp/spoolgeist-approved.json` and type your own answers. I will not type approvals for you. Tell me if anything is unclear to a first-time reader.
 4. **Record the video** (under 3:00, public on YouTube, English or subtitled, no copyrighted music). Follow [DEMO_SCRIPT.md](DEMO_SCRIPT.md). Record on the deployed build.
 5. **Publish the blog and the social post** on public third-party platforms, only after you have edited them. I have not published anything.
@@ -109,11 +103,11 @@ Items are ordered by urgency. "Blocks" says what cannot happen until the item is
 - Do not push breaking changes to `main` after submission.
 - Do not disable GitHub Pages.
 
-## A8. Capture evidence that the hooks fire inside Kiro (before the video and write-up)
-- **Why:** the hook files exist in `.kiro/hooks/` and their commands were verified by running them directly, but the agent session could not observe the IDE firing them. The write-up must not claim more than you can show.
-- **How:** in Kiro, save a file under `packages/core/src/` (for example add a blank line to a comment) and watch the hook run; take a screenshot or a short recording. Then send a prompt and confirm the "Pending hook-failure report" hook prints nothing when all checks pass. Revert the edit.
-- **If a hook does not fire:** tell Claude Code or Kiro the exact behaviour; do not claim it.
-- **Exact steps** (PostFileSave, the UserPromptSubmit failure report, PostTaskExec) and what to expect are in [docs/KIRO_HOOKS.md](KIRO_HOOKS.md), section "How to verify the three unobserved behaviours in the IDE". `node scripts/hooks/evidence.mjs` shows which runs came from Kiro (`via=hook-stdin`) and which were run by hand (`via=direct`).
+## A8. Hook evidence inside Kiro (status 3 Dec 2026)
+- **Observed (Kiro's own records):** core-safety fired 17 times and release-readiness 30 times on 2 Dec. `node scripts/hooks/evidence.mjs --kiro` reproduces this on your machine.
+- **Not observed:** the honesty guard (Kiro's agent never wrote a frontend `.tsx` file with its file tools) and the UserPromptSubmit failure report (Kiro keeps no record of it, and its text never appears in a user turn).
+- **Not possible as previously written:** an editor save does not fire a `PostFileSave` hook in Kiro 1.5.49.
+- **Exact steps** for the remaining verification are in [docs/KIRO_HOOKS.md](KIRO_HOOKS.md), section "Remaining manual verification". Do not claim a hook beyond what that page shows.
 
 ## A9. Review the AI repair loop evidence and decide how to show it (before the video)
 - **Read:** [docs/AI_REPAIR_LOOP.md](AI_REPAIR_LOOP.md). It records one live run, an honest finding (the model broadened four patterns beyond the fix) and the limits.

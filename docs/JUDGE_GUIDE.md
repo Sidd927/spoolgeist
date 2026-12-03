@@ -45,7 +45,7 @@ Reset anytime with Layouts, then "Reset demo".
 ```bash
 git clone https://github.com/Sidd927/spoolgeist && cd spoolgeist
 npm ci
-npm run typecheck && npm test        # 1,117 pass, 1 skipped (report writer, runs with EVAL_FULL=1)
+npm run typecheck && npm test        # 1,161 pass, 2 skipped (the report writer and a count printer; both run with EVAL_FULL=1)
 ```
 
 ### The printer port (TCP 9100)
@@ -77,7 +77,11 @@ You type the warning count, your full name, and the first 12 characters of the c
 ```bash
 EVAL_FULL=1 npx vitest run packages/app/src/frontend/__tests__/evaluation.test.ts   # regenerates docs/EVALUATION.md
 ```
-Reproducible: 26,954 generated unsafe variants on three layouts, 0 accepted; 9,000 of 9,000 generated benign variants accepted. The same patterns used as a search would have "succeeded" on 63.5% of the unsafe variants. The live-repaired CBC rule, run through the same generator (a different rule, not tuned on this corpus): 8,977 unsafe, 0 accepted; 3,000 of 3,000 benign accepted.
+Reproducible: 29,944 generated unsafe variants on three layouts, 0 accepted; 9,000 of 9,000 generated benign variants accepted. The same patterns used as a search would have "succeeded" on 67.2% of the unsafe variants. The live-repaired CBC rule, run through the same generator (a different rule, not tuned on this corpus): 9,974 unsafe, 0 accepted; 3,000 of 3,000 benign accepted (`EVAL_FULL=1 npx vitest run packages/app/src/frontend/__tests__/repair-live-heldout.test.ts --silent=false` prints these counts).
+
+Read the report's "How to read this" and "History" sections too:
+- Most unsafe classes mirror mutations the gate itself tries.
+- A truncation class added on 3 Dec found a real defect: the engine of that date accepted 3,000 of 3,000 cut-off printouts. That defect is fixed.
 
 ## 4. What is real, recorded, replayed and not built
 | | Status |
@@ -85,7 +89,7 @@ Reproducible: 26,954 generated unsafe variants on three layouts, 0 accepted; 9,0
 | Deterministic engine, gate, hashing, approval lifecycle | Real code, runs in your browser and in Node. |
 | AI rule drafts in the hosted demo | **Recorded** responses from a real model, replayed. No live call. |
 | AI repair, `npm run repair:demo` | **Replay** of one recorded real repair. No live call. |
-| The recorded repair | One genuine live run: **one call, repaired on the first attempt**, gate 48 of 48. It is evidence the loop works once. It is not evidence of multi-attempt reliability, and it showed the model can broaden patterns beyond the fix. |
+| The recorded repair | One genuine live run: **one call, repaired on the first attempt**, gate 48 of 48 at the time (the gate now has 51 cases, and the recorded rule passes all 51). It is evidence the loop works once. It is not evidence of multi-attempt reliability, and it showed the model can broaden patterns beyond the fix. |
 | Live repair (`--live`) | Needs the `claude` CLI and your own authentication. Optional; you do not need it. |
 | `--mock-provider` | Canned test responses. Not a model. Used by tests. |
 | Repair approval in the browser | **Not built.** Review and approval run in the local CLI. |
@@ -94,6 +98,7 @@ Reproducible: 26,954 generated unsafe variants on three layouts, 0 accepted; 9,0
 | Real-world validation | **None.** No clinical validation, no customer deployments, no accuracy claim about real printouts. |
 | Printer languages (PCL/PostScript) | Refused, not interpreted. Plain text only. |
 | Evaluation | Generator-specific synthetic evidence. It is not proof of universal safety. |
+| Kiro hooks firing in the IDE | **Two of four observed** in Kiro's own session records: the core-safety check (17 runs, each after the Kiro agent wrote a core file) and the release check (30 runs, after spec tasks), on 2 Dec. The failure report and the honesty guard have not been observed firing. Run `node scripts/hooks/evidence.mjs --kiro` on the machine that ran Kiro. |
 
 ## 5. How Kiro and Claude Code were used
-See [PRIOR_WORK.md](../PRIOR_WORK.md) for the commit-level record, [KIRO_HOOKS.md](KIRO_HOOKS.md) for hook evidence (configured and command-verified; IDE firing is reported there exactly as observed), and `.kiro/` for the specs and steering. The AI used **inside the product** (the repair experiment and recorded drafts) is `claude-sonnet-5-5` called through the `claude` CLI. It is not Kiro.
+See [PRIOR_WORK.md](../PRIOR_WORK.md) for the commit-level record, [KIRO_HOOKS.md](KIRO_HOOKS.md) for hook evidence, classified by source (configured, hand-tested, simulated, observed in Kiro's own records), and `.kiro/` for the specs and steering. The AI used **inside the product** (the repair experiment and recorded drafts) is `claude-sonnet-5-5` called through the `claude` CLI. It is not Kiro.
