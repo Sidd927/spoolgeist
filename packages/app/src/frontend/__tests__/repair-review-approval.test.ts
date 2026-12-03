@@ -268,4 +268,3 @@ describe("D54: declaring variable slots at review", () => {
     expect(h.out()).toMatch(/4:f1 +sample "EAST" +fixed/);
   });
 });
-
