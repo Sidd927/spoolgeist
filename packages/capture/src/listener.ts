@@ -200,9 +200,14 @@ export function formatOutcome(o: JobOutcome, records: readonly RuleRecord[]): st
     for (const v of r.extractedValues) lines.push(`    ${v.measurementName.padEnd(30)} ${v.rawValue} ${v.unit ?? ""}`.trimEnd());
   } else if (r.state === "refusal") {
     lines.push(`  REFUSED: ${s.unexplainedLines} of ${s.totalLines} lines not explained; nothing released`);
+    const said = new Set<string>();
     for (const x of r.offendingLines ?? []) {
-      if (x.lineNumber >= 0) lines.push(`    line ${x.lineNumber + 1}: ${x.reason}  ${JSON.stringify(x.content)}`);
-      else lines.push(`    not verified: ${/"([^"]+)"/.exec(x.detail)?.[1] ?? "a required result"} (${x.reason})`);
+      let line: string;
+      if (x.lineNumber >= 0) line = `    line ${x.lineNumber + 1}: ${x.reason}  ${JSON.stringify(x.content)}`;
+      else if (x.reason === "missing-structural-line") line = `    missing: a required ${x.detail.startsWith("A footer") ? "footer (end-of-report) line; the job may be cut off" : "header line; the start may be missing"} (${x.reason})`;
+      else line = `    not verified: ${/"([^"]+)"/.exec(x.detail)?.[1] ?? "a required result"} (${x.reason})`;
+      if (!said.has(line)) lines.push(line);
+      said.add(line);
     }
   } else if (r.state === "review") {
     lines.push(`  NEEDS REVIEW: every line explained, but a person must decide`);

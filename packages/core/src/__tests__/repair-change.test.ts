@@ -288,4 +288,3 @@ describe("structural-relaxed (Claude Code, 3 Dec 2026; D45)", () => {
     expect(summarizeRuleChange(base("ignore"), base("footer")).warnings.map((x) => x.code)).not.toContain("structural-relaxed");
   });
 });
-

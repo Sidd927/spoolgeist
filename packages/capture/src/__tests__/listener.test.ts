@@ -68,6 +68,15 @@ describe("RAW/9100 capture", () => {
     expect(o.kind === "processed" && o.normalisation).toMatch(/line endings converted; trailing spaces removed/);
   });
 
+  it("refuses a job cut off before its footer, and says the end is missing (D45)", async () => {
+    const lines = printout("cbc-clean").toString("utf8").split("\n");
+    const cut = Buffer.from(lines.slice(0, lines.length - 3).join("\n") + "\n");
+    const o = await print(cut);
+    expect(o.kind === "processed" && o.result.state).toBe("refusal");
+    expect(formatOutcome(o, rules)).toMatch(/REFUSED: 0 of 13 lines not explained[\s\S]*missing: a required footer \(end-of-report\) line; the job may be cut off \(missing-structural-line\)/);
+    expect(formatOutcome(o, rules).match(/missing: a required footer/g)).toHaveLength(1); // two footers missing, said once
+  });
+
   it("reports an unknown layout (nothing read) for the lipid printout, which has no seeded rule", async () => {
     const o = await print(printout("lipid-unknown"));
     expect(o.kind === "processed" && o.result.state).toBe("layout-mismatch");
