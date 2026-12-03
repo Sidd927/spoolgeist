@@ -110,7 +110,9 @@ describe("warning classes", () => {
     const a = edit((r) => { (r.lineClassifications as LineClassification[])[5] = { kind: "ignore", reason: "r", lineMatchExpression: "HGB .*" }; });
     expect(codes(BASE, a)).toContain("extract-replaced");
     const rm = edit((r) => { (r.lineClassifications as LineClassification[]).pop(); });
-    expect(codes(BASE, rm)).toEqual([]); // removing a footer is not flagged
+    // Since D45 (3 Dec 2026) a footer must appear in the report; removing the footer entry drops that requirement, so it is
+    // flagged. (Before D45 footers were optional and removing one was strictly narrower, hence not flagged.)
+    expect(codes(BASE, rm)).toEqual(["structural-relaxed"]);
     // comparison is by index, so an extract removal is recognised at the tail
     const noFooter = edit((r) => { (r.lineClassifications as LineClassification[]).pop(); });
     const noPlt = edit((r) => { (r.lineClassifications as LineClassification[]).splice(7, 2); });
@@ -264,3 +266,26 @@ describe("differential value probe", () => {
     expect(VALUE_PROBE_TOKENS.slice(0, 3)).toEqual(["1.2.3", "..", "."]);
   });
 });
+
+describe("structural-relaxed (Claude Code, 3 Dec 2026; D45)", () => {
+  const base = (kind: "header" | "footer" | "ignore"): ExtractionRule => ({
+    ruleId: "r", layoutId: "l", layoutName: "L", layoutVersion: 1, layoutMatchExpression: "X",
+    lineClassifications: [
+      { kind: "extract", measurementId: "a", measurementName: "A", lineMatchExpression: "A (?P<value>[0-9]+)" },
+      kind === "ignore" ? { kind, reason: "end", lineMatchExpression: "END" } : { kind, lineMatchExpression: "END" },
+    ],
+    plausibilityChecks: [],
+    metadata: { createdAt: "2026-12-03T00:00:00.000Z", draftedBy: "ai" },
+  });
+  it("warns when a footer becomes an ignore entry", () => {
+    expect(summarizeRuleChange(base("footer"), base("ignore")).warnings.map((x) => x.code)).toContain("structural-relaxed");
+  });
+  it("warns when a header entry is removed", () => {
+    const after = { ...base("header"), lineClassifications: base("header").lineClassifications.slice(0, 1) };
+    expect(summarizeRuleChange(base("header"), after).warnings.map((x) => x.code)).toContain("structural-relaxed");
+  });
+  it("does not warn when an ignore entry becomes a footer (that is stricter)", () => {
+    expect(summarizeRuleChange(base("ignore"), base("footer")).warnings.map((x) => x.code)).not.toContain("structural-relaxed");
+  });
+});
+

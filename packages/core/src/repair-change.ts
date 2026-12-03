@@ -31,7 +31,9 @@ export type RuleChangeWarningCode =
   | "extract-replaced"
   | "extract-removed"
   | "plausibility-check-removed"
-  | "value-pattern-broadened";
+  | "value-pattern-broadened"
+  /** A header/footer (required since D45) became optional or was removed (Claude Code, 3 Dec 2026). */
+  | "structural-relaxed";
 
 export interface RuleChangeWarning {
   readonly code: RuleChangeWarningCode;
@@ -164,6 +166,7 @@ function classificationWarnings(index: number, b: LineClassification | undefined
   const add = (code: RuleChangeWarningCode, message: string) => w.push({ code, index, message });
   if (b && !a) {
     if (b.kind === "extract") add("extract-removed", `classification ${index}: extract entry "${b.measurementId}" was removed; review carefully: lines it explained are now explained by other entries or not at all.`);
+    if (b.kind === "header" || b.kind === "footer") add("structural-relaxed", `classification ${index}: required ${b.kind} entry was removed; review carefully: a report missing that line may now be accepted.`);
     return w;
   }
   if (!a) return w;
@@ -174,6 +177,9 @@ function classificationWarnings(index: number, b: LineClassification | undefined
       add("catch-all-added", `classification ${index}: new entry contains a catch-all (.*, .+, \\S*, or [^...]*); review carefully: may accept more input.`);
     }
     return w;
+  }
+  if ((b.kind === "header" || b.kind === "footer") && a.kind === "ignore") {
+    add("structural-relaxed", `classification ${index}: required ${b.kind} became an optional ignore entry; review carefully: a report missing that line (for example one cut off before its end) may now be accepted.`);
   }
   if (b.kind === "extract" && a.kind !== "extract") {
     add("extract-replaced", `classification ${index}: extract entry "${b.measurementId}" was replaced by ${a.kind}; review carefully: the measurement is no longer extracted and its lines are explained without a value.`);
