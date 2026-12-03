@@ -38,11 +38,15 @@ A passing repair prints a change summary against the failed draft, with warnings
 
 ## Evidence: the first live run (2 Dec 2026)
 `node scripts/repair-draft.ts cbc --live --record`, committed unedited as `demo/recordings/cbc-repair1.json` and `cbc-repair-session.json` (commit `076f839`).
-- A real model (`claude-sonnet-5-5`, through the `claude` CLI, the same channel as the recorded drafts) repaired the loosened CBC seed in **1 live call** and the repaired rule passed the **complete 48-case gate** of that date. The gate gained three cases on 3 Dec 2026 (D46); replaying the recorded response, the same rule passes all **51**.
+- A real model (`claude-sonnet-5-5`, through the `claude` CLI, the same channel as the recorded drafts) repaired the loosened CBC seed in **1 live call** and the repaired rule passed the **complete 48-case gate** of that date. The gate gained three cases on 3 Dec 2026 (D46) and two structural cases on 4 Dec (D56); replaying the recorded response, the same rule passes all **53**. Its patterns are all valid line templates (D52).
 - Session `repair-9305405c992d`; prompt `3703c7dff59a`; proposal `1997f9669744`. Result: a validated draft, **nothing approved**.
 - **The model changed more than the broken line.** It also rewrote four value patterns from `[0-9]+\.[0-9]+|[0-9]+` to the looser `[0-9.]+`, tightened one plausible range, and reworded a reason. The change summary of that run printed no warning for the broadening, which is why the differential probe was added; replaying the same live response now warns on all four patterns.
 - **Held-out check** (`repair-live-heldout.test.ts`): that exact rule, approved only in an in-memory test state, was run through the project's adversarial corpus (CBC, 1,000 per class, same generator and seed as [EVALUATION.md](EVALUATION.md); regenerated 3 Dec 2026 with the truncation class and independent streams): **9,974 unsafe variants, 0 accepted** (the same patterns used as a search "succeeded" on 6,975); **3,000 of 3,000 benign accepted**. Before 3 Dec the figures were 8,977 / 0 / 6,018 without the truncation class. "Held out" means the rule was not tuned on this corpus; the corpus overlaps in kind with the gate's own mutations.
 - **What this run does not show.** One live call and one success. Nothing here measures how often a repair succeeds, how many attempts it needs, or how a model behaves on other layouts. Failure, exhaustion, cancellation, timeouts and malicious responses are tested with mock providers only.
+
+## Feedback and declarations since 4 Dec 2026
+- **Feedback (D56).** Structural failures (`LS-template`: a pattern that is not a line template, for example the seed's `.*`; `LS-unexercised`) come first. Each failure detail is capped at 400 characters with a visible "[truncated]" marker, and cases that do not fit are counted in an explicit `OMITTED` item. This departs from this spec's original "over-size feedback throws" rule; it still throws if not even one item fits.
+- **Field declarations (D54).** A repaired rule's variable slots are fixed to the sample until the approving human declares them (`--declare 3:f0=code:5 …` in the review CLI). Each declaration is confirmed slot by slot at approval, and the declarer must be the approver.
 
 ## Review and approve a repaired draft (CLI)
 ```bash

@@ -70,7 +70,8 @@ describe("1. required header and footer lines (truncation)", () => {
 });
 
 describe("2. the gate requires the altered line itself to be unexplained (absorption)", () => {
-  // Each of these extra patterns used to pass the complete gate on this fixture or on the shipped CBC rule.
+  // The first two passed the complete gate at the parent commit; ".*[0-9].*" did not, but passed after the D45
+  // engine change until the D46 check. (Patterns the gate never exercises are covered by D52, line-template.test.ts.)
   const BROAD = ["[A-Z ()]+ +[0-9.]+ +.*", "[A-Z]+ +[0-9.]+ +.*", ".*[0-9].*"];
   for (const p of BROAD) {
     it(`a rule with the extra ignore pattern ${JSON.stringify(p)} fails the gate`, () => {

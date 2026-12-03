@@ -33,9 +33,9 @@ Fastest path (about 3 minutes): the overview page runs the real engine on every 
 | A tampered report refused | "A tampered printout" | Line 9 is marked in the margin; nothing is released; "What was checked" stops at "Every line explained". |
 | An accepted report with provenance | "A clean printout" | Select Hemoglobin under "Results released": the exact source characters are marked. It says `AI calls: 0`. |
 | An unfamiliar layout | "An unfamiliar layout" | Nothing is read. |
-| AI rule proposal | Press "Teach Spoolgeist this layout", then "Draft a rule with AI" | This **replays a recorded response** from a real model (`claude-sonnet-5-5`) with its prompt hash. You can read the prompt. |
+| AI rule proposal | Press "Teach Spoolgeist this layout", then "Draft a rule with AI". Before "Run the gate", type your name and mark the account number as a code, the date as a real date and the time as a real time (everything else stays fixed to the printed value) | This **replays a recorded response** from a real model (`claude-sonnet-5-5`) with its prompt hash. You can read the prompt. |
 | The validation gate | "Run the gate" | Dozens of generated attacks, grouped by kind, and a panel stating what the gate does not prove. |
-| Human approval | Type a name, tick the box, "Approve and put in use" | The approval is bound to the exact content. |
+| Human approval | Type the **same** name, tick the box, "Approve and put in use" | The approval is bound to the exact content and to the field declarations; only the person who declared can approve. If you declare nothing, the next patient's printout is refused: their account number and date differ from the sample. |
 | Repeat deterministic processing | "Open the next patient's printout" | Accepted, zero AI calls. |
 | A careless edit | Overview: "Loosen one pattern", or Layouts: "Simulate a careless edit" | The hash changes, so the approval is void; the gate catches the loosened pattern. |
 
@@ -45,7 +45,7 @@ Reset anytime with Layouts, then "Reset demo".
 ```bash
 git clone https://github.com/Sidd927/spoolgeist && cd spoolgeist
 npm ci
-npm run typecheck && npm test        # 1,162 pass, 2 skipped (the report writer and a count printer; both run with EVAL_FULL=1)
+npm run typecheck && npm test        # 1,257 pass, 2 skipped (the report writer and a count printer; both run with EVAL_FULL=1)
 ```
 
 ### The printer port (TCP 9100)
@@ -63,15 +63,16 @@ This replays one **recorded real model response** through the real repair CLI an
 
 ### Human review and approval of the repaired rule: **local CLI**
 ```bash
-npm run review:demo        # read-only review: approves nothing, writes nothing
+npm run review:demo        # read-only review: approves nothing, writes nothing; lists every slot as fixed or declared
 ```
 It re-parses the stored response as untrusted, re-hashes it, re-runs the complete gate, and shows the diff against both the failed draft and the active rule it would replace. It explains each warning.
 
 To approve it yourself (this needs an interactive terminal and **you** as the decision-maker; no flag can answer for you):
 ```bash
-node scripts/review-repair.ts packages/app/src/frontend/demo/recordings/cbc-repair1.json --out /tmp/spoolgeist-approved.json
+node scripts/review-repair.ts packages/app/src/frontend/demo/recordings/cbc-repair1.json --out /tmp/spoolgeist-approved.json \
+  --declare 3:f0=code:5 --declare 3:f1=date --declare 3:f2=time --declare 4:f2=date --declare 4:f3=time --declare 11:f0=code:2
 ```
-You type the warning count, your full name, and the first 12 characters of the content hash. Approval goes through the real lifecycle function, so it is hash-bound. It writes the new rules file and `/tmp/spoolgeist-approved.json.audit.json`. It never overwrites the input. Load the result into the listener with: `node packages/capture/dist/cli.js --rules /tmp/spoolgeist-approved.json`.
+You type your full name, then each declared slot's key to confirm it, the warning count, and the first 12 characters of the content hash. (Without `--declare`, every slot stays fixed to the sample, and printouts of other patients are refused.) Approval goes through the real lifecycle function, so it is hash-bound. It writes the new rules file and `/tmp/spoolgeist-approved.json.audit.json`. It never overwrites the input. Load the result into the listener with: `node packages/capture/dist/cli.js --rules /tmp/spoolgeist-approved.json`.
 
 ### The evidence
 ```bash
@@ -89,7 +90,7 @@ Read the report's "How to read this" and "History" sections too:
 | Deterministic engine, gate, hashing, approval lifecycle | Real code, runs in your browser and in Node. |
 | AI rule drafts in the hosted demo | **Recorded** responses from a real model, replayed. No live call. |
 | AI repair, `npm run repair:demo` | **Replay** of one recorded real repair. No live call. |
-| The recorded repair | One genuine live run: **one call, repaired on the first attempt**, gate 48 of 48 at the time (the gate now has 51 cases, and the recorded rule passes all 51). It is evidence the loop works once. It is not evidence of multi-attempt reliability, and it showed the model can broaden patterns beyond the fix. |
+| The recorded repair | One genuine live run: **one call, repaired on the first attempt**, gate 48 of 48 at the time (the gate now has 53 cases, and the recorded rule passes all 53). It is evidence the loop works once. It is not evidence of multi-attempt reliability, and it showed the model can broaden patterns beyond the fix. |
 | Live repair (`--live`) | Needs the `claude` CLI and your own authentication. Optional; you do not need it. |
 | `--mock-provider` | Canned test responses. Not a model. Used by tests. |
 | Repair approval in the browser | **Not built.** Review and approval run in the local CLI. |
@@ -97,7 +98,8 @@ Read the report's "How to read this" and "History" sections too:
 | Data | **Synthetic only.** No real patient data anywhere. |
 | Real-world validation | **None.** No clinical validation, no customer deployments, no accuracy claim about real printouts. |
 | Printer languages (PCL/PostScript) | Refused, not interpreted. Plain text only. |
-| Evaluation | Generator-specific synthetic evidence. It is not proof of universal safety. |
+| Evaluation | Generator-specific synthetic evidence. It is not proof of universal safety. Since 4 Dec 2026 "benign" means only variation a person declared (another patient code, real dates and times); see the report's history. |
+| Line patterns | Since 4 Dec 2026 only **line templates** run: no alternatives, wildcards or optional parts, and every variable slot is fixed unless a named person declares a narrow type. A finite gate cannot prove an arbitrary regex safe, so arbitrary regexes are no longer executed. |
 | Kiro hooks firing in the IDE | **Two of four observed** in Kiro's own session records: the core-safety check (17 runs, each after the Kiro agent wrote a core file) and the release check (30 runs, after spec tasks), on 2 Dec. The failure report and the honesty guard have not been observed firing. Run `node scripts/hooks/evidence.mjs --kiro` on the machine that ran Kiro. |
 
 ## 5. How Kiro and Claude Code were used

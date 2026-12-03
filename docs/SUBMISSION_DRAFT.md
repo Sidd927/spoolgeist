@@ -51,7 +51,7 @@ We wanted to resurrect the printer port without inheriting that failure: a syste
    - a printout cut off at its end or start;
    - a result line for a test the rule does not know.
 
-   Each must be refused or sent to a person, and the clean printout must be accepted. For a refusal to count, the altered line itself must be the line left unexplained. Our three layouts face 45–51 cases each.
+   Each must be refused or sent to a person, and the clean printout must be accepted. For a refusal to count, the altered line itself must be the line left unexplained. Our three layouts face 47–53 cases each. Since 4 Dec, a rule's line patterns must also be **line templates**: literal text and typed slots only, with no alternatives, wildcards or optional parts. A finite gate cannot prove an arbitrary pattern safe, so arbitrary patterns are not executed. Every variable slot (an ID, a date, a ward) stays fixed to the printed value unless the approving person declares a narrow type for it.
 3. **A person approves it, by name.** Approval is bound to the rule's SHA-256 content hash. Change one character and the approval is void. The engine re-hashes the rule on every run.
 4. **Deterministic, zero-AI reading from then on.** Every line must match an approved pattern *from its first character to its last* (RE2, linear time). Anything unexplained refuses the whole report, and the line is shown in the margin with the app's only ghost. Duplicate or implausible values go to a person. Values stay the exact printed decimals.
 5. **The printer port itself.** A local RAW/AppSocket listener on TCP 9100 accepts real print jobs.
@@ -68,7 +68,7 @@ We wanted to resurrect the printer port without inheriting that failure: a syste
 - **29,944** generated attacks on three layouts, using their real AI-drafted rules: **0 accepted**.
 - The same patterns applied as a search "succeeded" on **67.2%**.
 - **9,000 of 9,000** legitimate variants were accepted.
-- The evaluation found a real defect: printouts cut off after their results were **accepted, 3,000 of 3,000**, until the 3 Dec fix (header and footer lines are now required). The report keeps that history.
+- The evaluation found a real defect: printouts cut off after their results were **accepted, 3,000 of 3,000**, until the 3 Dec fix (header and footer lines are now required). It also had a flaw of its own: until 4 Dec, its "legitimate" class included printouts dated 4257-21-75. The report keeps both histories.
 
 It is reproducible in about 10 seconds, and CI enforces the zero (`docs/EVALUATION.md`, with its limits stated).
 
@@ -79,7 +79,7 @@ It is reproducible in about 10 seconds, and CI enforces the zero (`docs/EVALUATI
 - A pure engine package (`re2js`, exact decimal comparison, a pure-TS SHA-256 so hashes match in Node and the browser).
 - React 19 + Vite as a static app on GitHub Pages; the engine runs in the visitor's browser.
 - A Node `net` print listener.
-- vitest + fast-check: **1,162 tests pass, 2 skipped** (the skips run only with `EVAL_FULL=1`: the full evaluation report writer and a count printer). They include property-based, adversarial, real-TCP integration, copy-honesty and hook-contract tests.
+- vitest + fast-check: **1,257 tests pass, 2 skipped** (the skips run only with `EVAL_FULL=1`: the full evaluation report writer and a count printer). They include property-based, adversarial, real-TCP integration, copy-honesty and hook-contract tests.
 
 ### How Kiro was used
 *Written to be exactly true. Kiro built the foundation. When the monthly credits ran out on 28 Nov, development continued in Claude Code against Kiro's spec. `PRIOR_WORK.md` records who did what, commit by commit.*
@@ -99,7 +99,7 @@ It is reproducible in about 10 seconds, and CI enforces the zero (`docs/EVALUATI
 - **A second spec, `ai-repair-loop`, specified and implemented in Kiro.** When an AI-drafted rule fails the gate, a bounded loop feeds the real failing cases back to the model and challenges the correction with the complete gate again. A model can never approve its own rule. Kiro wrote requirements, design and tasks, then implemented them with its spec-task-execution sub-agent, including property-based tests. One real run was recorded: one model call, and the gate passed 48 of 48 (the gate of that date; the same rule passes today's 51). The model had also broadened four value patterns beyond the fix, so the tool prints a change summary with warnings. On our held-out corpus the repaired rule faced 9,974 unsafe variants and accepted 0. One success is not a reliability measurement.
 - **A hardening audit and a review path, in Kiro.** The audit found a real gate defect (an extract with no pinned unit passed the gate and the engine accepted `g/dL` read as `mg/dL`); it was fixed with a new gate case and a test that fails without the fix. A review-and-approve CLI now shows the diff against the failed draft and against the rule it would replace, explains each warning, and approves only through the real lifecycle after typed confirmations. Typed confirmations are not authentication, and a determined local actor can drive them.
 - **MCP, powers, custom agents, Kiro CLI/Web.** None. We used the Kiro IDE (spec, steering, hooks, agent and its task sub-agent) only.
-- **What surprised us.** The unit-pinning gap sat behind a passing gate with 47 cases. Reading the gate's own cases against the engine's behaviour found it; a passing gate had looked like a finished one. It happened again on 3 Dec, in a Claude Code audit: a rule with one extra measurement-shaped `ignore` pattern passed the complete gate and then accepted an injected result line, because a refusal for an unrelated reason had counted as a pass. The gate now requires the altered line itself to be the reason.
+- **What surprised us.** The unit-pinning gap sat behind a passing gate with 47 cases. Reading the gate's own cases against the engine's behaviour found it; a passing gate had looked like a finished one. It happened again on 3 Dec, in a Claude Code audit: a rule with one extra measurement-shaped `ignore` pattern passed the complete gate and then accepted an injected result line, because a refusal for an unrelated reason had counted as a pass. The gate now requires the altered line itself to be the reason. A release audit the next day showed that this was not enough: a pattern the gate never exercised could still hide an alternative. So the engine stopped executing arbitrary regexes altogether (line templates and typed, human-declared slots).
 
 **Other AI used:**
 - **In the product:** the rule drafts were produced by a real model (`claude-sonnet-5-5`) from the exact prompt in `onboarding-prompt.ts`. They were captured once with `scripts/record-drafts.ts` and stored unedited, with the prompt's SHA-256. The hosted demo replays them and makes no live AI calls.

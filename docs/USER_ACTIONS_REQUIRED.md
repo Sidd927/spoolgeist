@@ -1,6 +1,6 @@
 # Actions only you can take
 
-**Last updated:** 3 Dec 2026 (Claude Code engineering-hardening session). Branch `redesign/product-experience`; nothing is pushed, merged or deployed.
+**Last updated:** 4 Dec 2026 (Claude Code: line-template redesign, D52–D58). Branch `redesign/product-experience`; nothing is pushed, merged or deployed.
 
 **Deadline:** submissions close **Fri 4 Dec 2026, 2:00 PM PT** (Sat 5 Dec, 03:30 IST). There are no extensions.
 
@@ -13,11 +13,12 @@ Items are ordered by urgency. "Blocks" says what cannot happen until the item is
 
 ## Requires you (in this order)
 1. **Merge and deploy first (blocks everything else).** The live site and `main` still hold the earlier build, and `main` has no steering, hooks or `ai-repair-loop` spec in `/.kiro`. Judges see `main`. Review `redesign/product-experience`, then tell me exactly "merge and deploy" (I will not do it unprompted). After the deploy, confirm on the live overview page that "Loosen one pattern" exists, and run the judge-guide paths once.
-2. **Hook evidence in the IDE (optional, about 10 minutes).** Kiro's own session records already show two hooks firing 47 times on 2 Dec (core-safety and release-readiness); run `node scripts/hooks/evidence.mjs --kiro` to see them. **Saving in the editor (⌘S) does not fire these hooks** in Kiro 1.5.49: `PostFileSave` fires only when *Kiro's agent* writes a file with its file tools. To add `via=hook-stdin` evidence from the current runner, and to try the two unobserved hooks, follow "Remaining manual verification" in [KIRO_HOOKS.md](KIRO_HOOKS.md) in a **new** Kiro agent session. Also remove the temporary probe comment at the end of `packages/core/src/index.ts` (`git checkout -- packages/core/src/index.ts`); it is still uncommitted.
-3. **Run the review CLI as the human (5 minutes).** In an interactive terminal: `npm run review:demo` to read it, then `node scripts/review-repair.ts packages/app/src/frontend/demo/recordings/cbc-repair1.json --out /tmp/spoolgeist-approved.json` and type your own answers. I will not type approvals for you. Tell me if anything is unclear to a first-time reader.
-4. **Record the video** (under 3:00, public on YouTube, English or subtitled, no copyrighted music). Follow [DEMO_SCRIPT.md](DEMO_SCRIPT.md). Record on the deployed build.
-5. **Publish the blog and the social post** on public third-party platforms, only after you have edited them. I have not published anything.
-6. **Devpost submission.** Fill in the Video URL (the only remaining `⟦FILL⟧`), paste [SUBMISSION_DRAFT.md](SUBMISSION_DRAFT.md), and make your own eligibility confirmations below. **Re-read the Official Rules page in your browser**: it returned HTTP 403 to my fetches, so I could not read it myself.
+2. **Hook evidence in the IDE (optional, about 10 minutes).** Kiro's own session records already show two hooks firing 47 times on 2 Dec (core-safety and release-readiness); run `node scripts/hooks/evidence.mjs --kiro` to see them. **Saving in the editor (⌘S) did not fire these hooks** in our test, and in the Kiro 1.5.49 code we read, `PostFileSave` is dispatched only when *Kiro's agent* writes a file with its file tools. To add `via=hook-stdin` evidence from the current runner, and to try the two unobserved hooks, follow "Remaining manual verification" in [KIRO_HOOKS.md](KIRO_HOOKS.md) in a **new** Kiro agent session. Also remove the temporary probe comment at the end of `packages/core/src/index.ts` (`git checkout -- packages/core/src/index.ts`); it is still uncommitted.
+3. **Recording the demo since 4 Dec:** in "Teach Spoolgeist this layout", type your name *before* running the gate. Mark the account number as a code, the date as a real date and the time as a real time, then approve under the same name. If you declare nothing, the next patient's printout is (correctly) refused.
+4. **Run the review CLI as the human (5 minutes).** In an interactive terminal: `npm run review:demo` to read it, then `node scripts/review-repair.ts packages/app/src/frontend/demo/recordings/cbc-repair1.json --out /tmp/spoolgeist-approved.json` and type your own answers. I will not type approvals for you. Tell me if anything is unclear to a first-time reader.
+5. **Record the video** (under 3:00, public on YouTube, English or subtitled, no copyrighted music). Follow [DEMO_SCRIPT.md](DEMO_SCRIPT.md). Record on the deployed build.
+6. **Publish the blog and the social post** on public third-party platforms, only after you have edited them. I have not published anything.
+7. **Devpost submission.** Fill in the Video URL (the only remaining `⟦FILL⟧`), paste [SUBMISSION_DRAFT.md](SUBMISSION_DRAFT.md), and make your own eligibility confirmations below. **Re-read the Official Rules page in your browser**: it returned HTTP 403 to my fetches, so I could not read it myself.
 
 ## Can be done by me, on request or already done
 - Done: technical re-verification, judge guide, video script, CI changes, documentation and disclosure audit (see [EXECUTION_TRACKER.md](EXECUTION_TRACKER.md)).
@@ -106,7 +107,7 @@ Items are ordered by urgency. "Blocks" says what cannot happen until the item is
 ## A8. Hook evidence inside Kiro (status 3 Dec 2026)
 - **Observed (Kiro's own records):** core-safety fired 17 times and release-readiness 30 times on 2 Dec. `node scripts/hooks/evidence.mjs --kiro` reproduces this on your machine.
 - **Not observed:** the honesty guard (Kiro's agent never wrote a frontend `.tsx` file with its file tools) and the UserPromptSubmit failure report (Kiro keeps no record of it, and its text never appears in a user turn).
-- **Not possible as previously written:** an editor save does not fire a `PostFileSave` hook in Kiro 1.5.49.
+- **Not possible as previously written:** an editor save did not fire a `PostFileSave` hook in our test, and we found no code path in Kiro 1.5.49 that would.
 - **Exact steps** for the remaining verification are in [docs/KIRO_HOOKS.md](KIRO_HOOKS.md), section "Remaining manual verification". Do not claim a hook beyond what that page shows.
 
 ## A9. Review the AI repair loop evidence and decide how to show it (before the video)

@@ -36,12 +36,12 @@ It prints the runner's status files, then Kiro's own `ContextualHookInvoked` rec
 | Pending hook-failure report | yes | yes, the reporter in isolation | yes (3 Dec): failure reported, prompt never read or stored, exit 0 | **No record.** Kiro does not appear to persist one for this trigger (see above). The reporter's text never appears in a user turn of the persisted transcript; it appears only in the agent's own hand runs. Delivery into the agent's context is **not observed**. | no |
 | Release readiness check | yes | yes (typecheck, tests, build, audit) | covered by the shared runner tests | **Yes: 30 Kiro records**, 2 Dec 04:47–06:55Z, after spec-task executions (often in pairs). The surviving `release-check.json` (passed, finished 06:55:26.280Z) is corroborated by Kiro's record at 06:55:26.286Z. Kiro's terminal log shows no hand run of `release-check` at that time, so this is a **Kiro-fired passing run**. That runner did not record `via`. | no |
 
-**What the 3 Dec editor-save probe showed.** Saving `packages/core/src/index.ts` in the editor at 18:57 IST (a temporary comment, still uncommitted in the working tree) produced no Kiro record and no status-file change. That is expected from the contract above: an editor save does not fire a `PostFileSave` hook. It is not evidence that the hook is broken.
+**What the 3 Dec editor-save probe showed.** Saving `packages/core/src/index.ts` in the editor at 18:57 IST (a temporary comment, still uncommitted in the working tree) produced no Kiro record and no status-file change. That matches the contract above as we read it: we found no code path that fires a `PostFileSave` hook on an editor save. It is not evidence that the hook is broken.
 
 **Corrections to the 2 Dec closeout.**
 - It said Kiro's logs contained "no hook-subsystem lines at all". That was wrong: the IDE log has `hooks.reload.loaded` and 47 `ContextualHookInvoked` entries, and the session store holds the 47 records summarised above. The earlier search used a pattern that did not match them.
 - It said no hook had been observed firing. Two hooks had fired, 47 times in total.
-- Its manual procedure (save in the editor) could not have worked.
+- Its manual procedure (save in the editor) did not work in our test, and as far as we can read Kiro 1.5.49, it could not have.
 
 ### Why there is still no `via=hook-stdin` row
 Every Kiro-fired run above happened on 2 Dec 04:46–06:55Z, **before** the provenance-recording runner existed (`91c32ee`, 08:21Z). After that, the Kiro session edited files only through shell commands, which fire no `PostFileSave` hook. No further spec tasks ran, so `PostTaskExec` did not fire. The 3 Dec simulations write to temporary state directories only. **No `via=hook-stdin` status file has been fabricated, and none exists in `.kiro/hooks/state/`.**

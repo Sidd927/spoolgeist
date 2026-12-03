@@ -18,7 +18,7 @@ On the three synthetic layouts, with their real AI-drafted and approved rules, t
 - **"Succeeded" when the same patterns were applied as a search, the way most extractors apply them: 20,134 (67.2%).**
 - **Legitimate variants accepted: 9,000 of 9,000** (other values, patients and dates; CRLF and padded transport).
 
-The evaluation has also caught a real defect. The "cut off after the results" class was added on 3 Dec 2026, and the engine of that date **accepted all 3,000** of its variants. The engine was fixed (header and footer lines are now required), and the figures above are after the fix. The history is in the report.
+The evaluation has also caught real defects, and its own flaws. The "cut off after the results" class was added on 3 Dec 2026, and the engine of that date **accepted all 3,000** of its variants. The engine was fixed (header and footer lines are now required), and the figures above are after the fix. On 4 Dec the benign class itself was corrected: it had counted printouts dated 4257-21-75 as "legitimate". It now varies only what a person declared variable, with real dates and times. The history is in the report.
 
 The run is reproducible in about 10 seconds, and CI enforces the zero on every commit. Method and limits: [docs/EVALUATION.md](docs/EVALUATION.md). Most attack classes mirror mutations the gate itself tries, so this is a stress test of anticipated failures, not proof against unanticipated ones. All data is synthetic, so this says nothing about real printouts.
 
@@ -84,7 +84,8 @@ packages/core   pure TypeScript, no I/O
   expression-runner.ts re2js wrapper: linear time; no backreferences or lookarounds
   rule-hash.ts         canonical JSON + SHA-256 (same result in Node and the browser)
   decimal.ts           exact decimal handling (no floats)
-  validation-gate.ts   baseline BL-01..08 + layout-specific mutations
+  line-template.ts     the line-template grammar, slots, field declarations, line roles
+  validation-gate.ts   baseline BL-01..08 + layout-specific mutations + structural checks
   rule-lifecycle.ts    draft → validated → active (typed name) → revoked / invalidated
   rule-proposal.ts     parses UNTRUSTED model output
   onboarding-prompt.ts the exact prompt sent to the model (versioned, hashed)
@@ -94,7 +95,7 @@ scripts/        record-drafts.ts (real model call), gate-recording.ts
 ```
 The engine produces exactly one of four states:
 - **accepted:** every line is explained and every value is plausible;
-- **refusal:** an unexplained line, a tampered value, a unit change, a missing measurement, or a missing header/footer line (a printout cut off at its end or start);
+- **refusal:** an unexplained line, a tampered value, a unit change, a missing measurement, a missing required line (a header, footer or patient-identity line, e.g. a printout cut off at its end), or a slot value that is not approved (an impossible date, an undeclared ward);
 - **review:** a duplicate or implausible value, which a human must decide;
 - **layout-mismatch:** no active rule recognises the printout.
 
@@ -116,18 +117,20 @@ npm run build && npm run preview -w packages/app
 ```
 
 ## Honest limitations
-- **What the gate checks:** a fixed suite of synthetic mutations. It does not prove a rule correct. Fields a rule declares variable (IDs, dates, reference ranges) accept any value of their shape.
+- **What the gate checks:** a fixed suite of synthetic mutations. It does not prove a rule correct, and no finite test can prove an arbitrary pattern safe. That is why, since 4 Dec 2026, the engine does not run arbitrary patterns: every line pattern must be a **line template** (literal text plus typed slots; no alternatives, wildcards or optional parts), and only the expression generated from the template is executed (D52).
+- **What may vary is a person's decision.** Every variable slot of a line (an ID, a date, a ward) is fixed to the value printed in the onboarding sample, unless a named person declares it with a narrow type: a real date, a real time, a code of a given width, a number range, or a list of words. The declarations are hash-bound to the approval, and only the person who made them can approve. Declared slots still vary within their bounds, and every value is shown on its line (D54).
 - **The hosted demo:** it replays **recorded** real model responses and makes no live AI calls. Two layouts are pre-approved by a clearly labelled demo seed. State lives in your browser's `localStorage`.
 - **Time limits:** the per-report time budget is checked between lines, not pre-emptively. The real bound is RE2's linear-time matching plus the input-size limits.
 - **Input format:** plain-text printouts only. The RAW/9100 listener accepts UTF-8/ASCII text; printer languages (PCL/PostScript) and other code pages are refused or quarantined, not interpreted.
-- **Rules can still be broader than needed.** The gate requires each altered line to be the reason for the refusal (since 3 Dec 2026, after a measurement-shaped `ignore` pattern was shown to slip through). Even so, a pattern can accept values or text the gate does not try. Approval is a human judgement, and the change summary flags the broadening it can detect.
-- **Approval is not authentication, and the rule store is not signed.** A typed name binds approval to a content hash. Anyone who can write the rules file or the browser's `localStorage` can also rewrite the hash and the approval together.
+- **History of the gate bypass.** On 3 Dec a rule with one extra broad `ignore` pattern was found to pass the complete gate and then accept an injected result line. A first fix (D46) closed absorption of altered lines. A release audit on 4 Dec showed that a pattern the gate never exercises still got through, including a hidden alternative on an optional line. The line-template redesign (D52-D54) removes that class of pattern entirely.
+- **Literal text in a rule is trusted,** including optional comment lines. Reviewing it is the approver's job.
+- **Approval is not authentication, and the rule store is not signed.** A typed name binds approval and field declarations to their hashes. Anyone who can write the rules file or the browser's `localStorage` can also rewrite the rule, the policy, the hashes and the approval together.
 
 More detail: [docs/DECISIONS.md](docs/DECISIONS.md), [docs/EXECUTION_TRACKER.md](docs/EXECUTION_TRACKER.md).
 
 ## How it was built
 - **Kiro** produced the first spec and tasks 1–4.1, and later (2 Dec) steering, four hooks, the `ai-repair-loop` spec with its implementation, a release-hardening audit, and the review-and-approve CLI. Kiro's own session records show two of the hooks firing inside the IDE 47 times on 2 Dec: the core-safety check 17 times, on the agent's writes to core files, and the release check 30 times, after spec tasks. The other two have not been observed firing. Evidence and method: [docs/KIRO_HOOKS.md](docs/KIRO_HOOKS.md). See also [docs/AI_REPAIR_LOOP.md](docs/AI_REPAIR_LOOP.md).
-- When the Kiro credits ran out, development continued with **Claude Code**. On 3 Dec, Claude Code ran an engineering-hardening pass: the truncation fix, the gate fix described above, lifecycle and print-listener fixes, and the hook investigation (decisions D45–D51).
+- When the Kiro credits ran out, development continued with **Claude Code**. On 3 Dec, Claude Code ran an engineering-hardening pass: the truncation fix, the first gate fix, lifecycle and print-listener fixes, and the hook investigation (decisions D45–D51). On 4 Dec, after a release audit, it redesigned line classification around line templates, typed slot declarations and line roles (D52–D58).
 - Claude Code's commits name it in their messages. Kiro's task commits (Tasks 1, 2, 3.1 and 4.1) match the execution history Kiro wrote to `.kiro/specs/golden-path-application/tasks.meta.json`. See [PRIOR_WORK.md](PRIOR_WORK.md).
 
 ## Licence
