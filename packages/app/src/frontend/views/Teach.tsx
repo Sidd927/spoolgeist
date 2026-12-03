@@ -78,6 +78,7 @@ export function Teach({ jobId }: { jobId: string | null }) {
     try {
       const a = approveRecord(app.state, draft, name, `Synthetic ${draft.rule.layoutName} printouts only. Not for clinical use.`, app.now());
       app.setState(a.state);
+      setDraft(a.record);
       setActive(a.record);
       setStep("done");
       setError(null);

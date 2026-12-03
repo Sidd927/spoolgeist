@@ -94,12 +94,30 @@ export function draftFromRecording(state: AppState, rec: DraftRecording, now: st
 }
 
 export function runGate(state: AppState, record: RuleRecord, sampleLines: readonly string[], now: string): { state: AppState; record: RuleRecord; result: ValidationResult } {
+  assertCurrent(state, record, "gate run");
   const result = runValidationGate({ rule: record.rule, sampleLines, otherLayoutSamples: otherSamples(record.rule.layoutId), ranAt: now });
   const updated = recordValidation(record, result, now);
   return { state: { ...replace(state, record, updated), validations: { ...state.validations, [result.runId]: result } }, record: updated, result };
 }
 
+/**
+ * The record a person reviewed must still be the CURRENT record in state. A stale copy (already approved,
+ * modified, or replaced since the screen was drawn) is refused: approving it would revoke the layout's
+ * current active rule without putting anything in its place, and write a misleading audit entry.
+ * (Claude Code, 3 Dec 2026: found by approving the same reviewed draft twice from the Teach view.)
+ */
+export class StaleReviewError extends Error {
+  constructor(what: string) {
+    super(`This ${what} is out of date: the rule changed or was already acted on since it was shown. Reload it and review it again.`);
+    this.name = "StaleReviewError";
+  }
+}
+function assertCurrent(state: AppState, record: RuleRecord, what: string) {
+  if (!state.records.includes(record)) throw new StaleReviewError(what);
+}
+
 export function approveRecord(state: AppState, record: RuleRecord, name: string, scope: string, now: string): { state: AppState; record: RuleRecord } {
+  assertCurrent(state, record, "approval");
   const v = record.validationRunId ? state.validations[record.validationRunId] : undefined;
   const active = approve(record, v, name, scope, now);
   // One active rule per layout: a newly approved version supersedes the old one.
@@ -114,10 +132,12 @@ export function approveRecord(state: AppState, record: RuleRecord, name: string,
 }
 
 export function revokeRecord(state: AppState, record: RuleRecord, name: string, reason: string, now: string): AppState {
+  assertCurrent(state, record, "revocation");
   return replace(state, record, revoke(record, name, reason, now));
 }
 
 export function modifyRecord(state: AppState, record: RuleRecord, rule: ExtractionRule, now: string, why: string): { state: AppState; record: RuleRecord } {
+  assertCurrent(state, record, "edit");
   const updated = modify(record, rule, now, why);
   return { state: replace(state, record, updated), record: updated };
 }
