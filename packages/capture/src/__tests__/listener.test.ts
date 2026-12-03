@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { computeRuleHash, type RuleRecord } from "@spoolgeist/core";
 import { createSpoolListener, formatOutcome, usableRecords, type JobOutcome } from "../listener.js";
 
 const root = new URL("../../../../", import.meta.url);
@@ -106,5 +107,85 @@ describe("RAW/9100 capture", () => {
     expect(files.filter((f) => f.endsWith(".prn")).length).toBeGreaterThanOrEqual(5);
     expect(files.some((f) => f.endsWith(".quarantined"))).toBe(true);
     expect(files.filter((f) => f.endsWith(".result.json")).length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+/* Hardening (Claude Code, 3 Dec 2026): one bad job or one bad record must not take the listener down. */
+function rehash(rec: RuleRecord): RuleRecord {
+  const h = computeRuleHash(rec.rule);
+  return { ...rec, contentHash: h, approvalRecord: { ...rec.approvalRecord!, ruleContentHash: h } };
+}
+async function withListener(opts: Partial<Parameters<typeof createSpoolListener>[0]>, fn: (send: (b: Buffer, mode?: "close" | "open" | "trickle") => Promise<JobOutcome>, srv: Server) => Promise<void>) {
+  const got: JobOutcome[] = [];
+  const wait: ((o: JobOutcome) => void)[] = [];
+  const srv = createSpoolListener({ records: rules, spoolDir: mkdtempSync(join(tmpdir(), "spoolgeist-")), idleMs: 300, ...opts, onJob: (o) => { got.push(o); wait.shift()?.(o); } });
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+  const p = (srv.address() as AddressInfo).port;
+  const send = (b: Buffer, mode: "close" | "open" | "trickle" = "close") => new Promise<JobOutcome>((resolve) => {
+    wait.push(resolve);
+    const s = connect(p, "127.0.0.1", () => {
+      if (mode === "trickle") {
+        let i = 0;
+        const t = setInterval(() => { if (s.destroyed || i >= b.length) return clearInterval(t); s.write(b.subarray(i, i + 1)); i++; }, 40);
+      } else {
+        s.write(b);
+        if (mode === "close") s.end();
+      }
+    });
+    s.on("error", () => {});
+  });
+  try { await fn(send, srv); } finally { await new Promise<void>((r) => srv.close(() => r())); }
+}
+
+describe("RAW/9100 capture: failure isolation and limits", () => {
+  it("a job that makes the engine throw is quarantined, and the NEXT job is still processed", async () => {
+    // An approved, correctly hashed record whose hgb pattern lost its (?P<value>) group: it parses, but the engine
+    // throws RuleExpressionError on any CBC job. Before the hardening, that exception crashed the whole listener.
+    const broken = structuredClone(rules) as RuleRecord[];
+    const cbc = broken.find((r) => r.rule.layoutId === "cbc")!;
+    const ex = cbc.rule.lineClassifications.find((c) => c.kind === "extract")! as { lineMatchExpression: string };
+    ex.lineMatchExpression = ex.lineMatchExpression.replace("(?P<value>", "(");
+    broken[broken.indexOf(cbc)] = rehash(cbc);
+    await withListener({ records: broken }, async (send) => {
+      const a = await send(printout("cbc-clean"));
+      expect(a).toMatchObject({ kind: "quarantined", reason: "processing-error" });
+      if (a.kind === "quarantined") expect(a.detail).toMatch(/RuleExpressionError/);
+      const b = await send(printout("bmp-clean"));
+      expect(b.kind === "processed" && b.result.state).toBe("accepted");
+    });
+  });
+  it("a record whose pattern is not valid RE2 is rejected at load, even with a matching hash and approval", () => {
+    const bad = structuredClone(rules) as RuleRecord[];
+    bad[0]!.rule.lineClassifications[0]!.lineMatchExpression = "(unclosed";
+    bad[0] = rehash(bad[0]!);
+    const { usable, rejected } = usableRecords(bad, "2026-12-03T00:00:00.000Z");
+    expect(usable.map((r) => r.rule.layoutId)).toEqual(["bmp"]);
+    expect(rejected[0]).toMatch(/rule-cbc-v1: rule does not parse/);
+  });
+  it("a record with fields the rule format does not allow is rejected at load", () => {
+    const odd = structuredClone(rules) as (RuleRecord & { rule: Record<string, unknown> })[];
+    odd[0]!.rule.surprise = "x";
+    odd[0] = rehash(odd[0]!) as typeof odd[0];
+    expect(usableRecords(odd, "2026-12-03T00:00:00.000Z").rejected[0]).toMatch(/fields or values the rule format does not allow/);
+  });
+  it("garbage records do not crash loading", () => {
+    expect(() => usableRecords([null, {}, { status: "active" }] as unknown as RuleRecord[], "t")).not.toThrow();
+  });
+  it("a sender trickling bytes cannot hold a job open past the absolute deadline", async () => {
+    await withListener({ idleMs: 5000, jobMs: 400 }, async (send) => {
+      const o = await send(printout("cbc-clean"), "trickle");
+      expect(o).toMatchObject({ kind: "quarantined", reason: "job-timeout" });
+    });
+  });
+  it("caps concurrent connections", async () => {
+    await withListener({ maxConnections: 2, idleMs: 2000 }, async (_send, srv) => {
+      expect(srv.maxConnections).toBe(2);
+      const open = [0, 1].map(() => connect((srv.address() as AddressInfo).port, "127.0.0.1"));
+      await new Promise((r) => setTimeout(r, 100));
+      const extra = connect((srv.address() as AddressInfo).port, "127.0.0.1");
+      const closed = await new Promise<boolean>((r) => { extra.on("close", () => r(true)); extra.on("error", () => {}); setTimeout(() => r(false), 1500); });
+      expect(closed).toBe(true);
+      for (const s of open) s.destroy();
+    });
   });
 });
