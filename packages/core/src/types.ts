@@ -128,6 +128,8 @@ export interface ApprovalRecord {
   /** (D54, Claude Code, 4 Dec 2026) what each variable slot may hold (from the validation run), and its hash. Both are re-checked. */
   fieldPolicy?: import("./line-template.js").FieldPolicy;
   policyHash?: string;
+  /** (D59) SHA-256 of {rule content hash, policy hash}: the approved artifact. Integrity only, not authentication. */
+  artifactDigest?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -148,6 +150,8 @@ export interface RuleRecord {
   fieldDeclarations?: import("./line-template.js").FieldDeclarations;
   /** (D54, Claude Code, 4 Dec 2026) the named person who made the declarations; approval must be by the same person. */
   fieldDeclarationsBy?: string;
+  /** (D60) Optional items ("line:<i>", "measurement:<i>") the same named reviewer confirmed. Others are required. */
+  optionalConfirmed?: string[];
   proposalSource?: ProposalSource;
   contentHash: string;
   status: RuleStatus;
@@ -271,7 +275,7 @@ export interface ProcessingResult {
   resolutionHint?: string;
   timeoutOccurred?: boolean;
   /** (D55, Claude Code, 4 Dec 2026) things a person should know that did not block the result, e.g. an optional line that is absent. */
-  notes?: readonly { kind: "optional-line-absent"; classificationId: string; detail: string }[];
+  notes?: readonly { kind: "optional-line-absent" | "optional-measurement-absent"; classificationId: string; detail: string }[];
 }
 
 // ---------------------------------------------------------------------------

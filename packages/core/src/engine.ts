@@ -40,7 +40,7 @@ import {
 import { detectLayout } from "./layout-detector.js";
 import { compareDecimal, isPlainDecimal, numberToDecimal } from "./decimal.js";
 import { computeRuleHash } from "./rule-hash.js";
-import { parseLineTemplate, roleOf, ROLE_RULES, fieldProblem, policyHash, type FieldInfo, type FieldPolicy } from "./line-template.js";
+import { approvedArtifactDigest, parseLineTemplate, roleOf, ROLE_RULES, fieldProblem, policyHash, templateLiteralText, versionProblem, type FieldInfo, type FieldPolicy } from "./line-template.js";
 import { canonicalJson } from "./rule-hash.js";
 // Global in Node 16+ and browsers; declared locally because core uses `types: []`.
 declare const performance: { now(): number };
@@ -91,9 +91,12 @@ export class RuleNotActiveError extends Error {
 
 /** Thrown when the rule's content hash does not match its approval record. */
 export class IntegrityError extends Error {
-  constructor(storedHash: string, approvalHash: string) {
+  /** `detail` (D59): a full explanation for failures that are not a pair of hashes (versions, digest, policy). */
+  constructor(storedHash: string, approvalHash: string, detail?: string) {
     super(
-      "Rule integrity failure: contentHash (" +
+      detail !== undefined
+        ? "Rule integrity failure: " + detail
+        : "Rule integrity failure: contentHash (" +
         storedHash.slice(0, 12) +
         "...) does not match approvalRecord.ruleContentHash (" +
         approvalHash.slice(0, 12) +
@@ -193,11 +196,21 @@ export function processReport(
   const hasFields = ruleRecord.rule.lineClassifications.some((c) => (parseLineTemplate(c.lineMatchExpression, c.kind).fields?.length ?? 0) > 0);
   if (hasFields || policy !== undefined) {
     if (!policy || !approval.policyHash) {
-      throw new IntegrityError("<no field policy>", "this approval predates field policies; re-validate and re-approve");
+      throw new IntegrityError("", "", "this approval predates field policies; re-validate and re-approve");
     }
     if (policyHash(policy) !== approval.policyHash) throw new IntegrityError(policyHash(policy), approval.policyHash);
     if (canonicalJson(policy.declared) !== canonicalJson(ruleRecord.fieldDeclarations ?? {})) {
-      throw new IntegrityError("<declarations>", "the approved field declarations differ from the record's");
+      throw new IntegrityError("", "", "the approved field declarations differ from the record's");
+    }
+    // (D59) The approval must be for THIS engine's grammar and role semantics, and the approved-artifact digest must
+    // bind exactly this rule and this policy. (D60) Confirmed optional items must be the record's own.
+    const vp = versionProblem(policy);
+    if (vp) throw new IntegrityError("", "", vp + "; re-validate and re-approve");
+    if (approval.artifactDigest !== approvedArtifactDigest(ruleRecord.contentHash, approval.policyHash)) {
+      throw new IntegrityError("", "", "the approved-artifact digest does not match this rule and policy");
+    }
+    if (canonicalJson(policy.optional) !== canonicalJson(ruleRecord.optionalConfirmed ?? [])) {
+      throw new IntegrityError("", "", "the approved optional items differ from the record's");
     }
   }
   return runRule(report, ruleRecord.rule, ruleRecord.contentHash, true, policy);
@@ -455,9 +468,20 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string, stri
     }
   }
 
+  // (D60) An item the rule proposes as optional is optional only if a named reviewer confirmed it in the approved
+  // policy. Without that confirmation it is REQUIRED: AI-proposed optionality never takes effect on its own.
+  const confirmed = (key: string) => policy?.optional.includes(key) === true;
+  const notes: { kind: "optional-line-absent" | "optional-measurement-absent"; classificationId: string; detail: string }[] = [];
+
   // --- Required measurements: an absent required line refuses the report ---
   for (const ce of compiledExtracts) {
-    if (ce.cls.required !== false && !seenMeasurementLines.has(ce.cls.measurementId)) {
+    const optional = ce.cls.required === false && confirmed(`measurement:${ce.index}`);
+    if (optional && !seenMeasurementLines.has(ce.cls.measurementId)) {
+      notes.push({ kind: "optional-measurement-absent", classificationId: "extract[" + ce.index + "]",
+        detail: 'The measurement "' + ce.cls.measurementName + '" is absent. A named reviewer confirmed it as optional; its absence is shown, not hidden.' });
+      continue;
+    }
+    if (!optional && !seenMeasurementLines.has(ce.cls.measurementId)) {
       offendingLines.push({
         lineNumber: -1,
         content: "",
@@ -466,7 +490,8 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string, stri
           'Required measurement "' +
           ce.cls.measurementName +
           '" was not found on any fully explained line (absent, or present ' +
-          "but altered). A report without it cannot be accepted.",
+          "but altered). A report without it cannot be accepted." +
+          (ce.cls.required === false ? " (The rule proposes it as optional, but no reviewer confirmed that, so it is required.)" : ""),
       });
     }
   }
@@ -475,8 +500,22 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string, stri
   // A printout cut off before its end marker (or missing its title block) is incomplete even when every
   // result line is present: whatever followed the cut is unknown. (Claude Code, 3 Dec 2026.)
   for (const co of compiledOthers) {
-    if (!ROLE_RULES[roleOf(co.cls)].required) continue;
+    const role = roleOf(co.cls);
+    if (role === "blank") continue;
+    const proposedOptional = !ROLE_RULES[role].required;
     if (templateLines.has(co.classificationId)) continue;
+    if (proposedOptional && confirmed(`line:${co.index}`)) {
+      notes.push({ kind: "optional-line-absent", classificationId: co.classificationId,
+        detail: "The optional " + role + " line \"" + templateLiteralText(co.cls.lineMatchExpression, co.cls.kind) + "\" does not appear in this printout. A named reviewer confirmed it as optional; its absence is shown." });
+      continue;
+    }
+    // (D60) A line only the AI proposed as optional is named by its role and printed text, not as a cut-off end.
+    if (proposedOptional) {
+      offendingLines.push({ lineNumber: -1, content: "", reason: "missing-structural-line",
+        detail: "A " + role + " line required by the approved rule (\"" + templateLiteralText(co.cls.lineMatchExpression, co.cls.kind) + "\") does not appear in the report. " +
+          "The rule proposes this line as optional, but no reviewer confirmed that, so it is required; an incomplete report cannot be accepted." });
+      continue;
+    }
     offendingLines.push({
       lineNumber: -1,
       content: "",
@@ -484,9 +523,7 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string, stri
       detail:
         "A " + (co.cls.kind === "ignore" ? "header" : co.cls.kind) + " line required by the approved rule (pattern " +
         JSON.stringify(co.cls.lineMatchExpression) + ") does not appear in the report. " +
-        (co.cls.kind === "footer"
-          ? "The printout may have been cut off before its end; "
-          : "The start of the printout may be missing; ") +
+        (co.cls.kind === "footer" ? "The printout may have been cut off before its end; " : "The start of the printout may be missing; ") +
         "an incomplete report cannot be accepted.",
     });
   }
@@ -497,6 +534,7 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string, stri
   // --- Unexplained content or any offending line blocks acceptance ---------
   if (summary.unexplainedLines > 0 || offendingLines.length > 0) {
     return {
+      ...(notes.length ? { notes } : {}),
       reportId: report.id,
       processedAt: report.submittedAt,
       state: "refusal",
@@ -581,6 +619,7 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string, stri
   // --- Suspicious content routes to Review, never Accepted ------------------
   if (suspiciousItems.length > 0) {
     return {
+      ...(notes.length ? { notes } : {}),
       reportId: report.id,
       processedAt: report.submittedAt,
       state: "review",
@@ -598,10 +637,6 @@ function runRule(report: Report, rule: ExtractionRule, contentHash: string, stri
   }
 
   // --- Accepted -------------------------------------------------------------
-  const notes = compiledOthers
-    .filter((co) => (roleOf(co.cls) === "comment" || roleOf(co.cls) === "separator") && !templateLines.has(co.classificationId))
-    .map((co) => ({ kind: "optional-line-absent" as const, classificationId: co.classificationId,
-      detail: "The optional " + roleOf(co.cls) + " line " + JSON.stringify(co.cls.lineMatchExpression) + " does not appear in this printout. It can carry no data, but its absence is shown." }));
   return {
     ...(notes.length ? { notes } : {}),
     reportId: report.id,

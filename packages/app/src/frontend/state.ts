@@ -109,7 +109,7 @@ export function draftFromRecording(state: AppState, rec: DraftRecording, now: st
 
 export function runGate(state: AppState, record: RuleRecord, sampleLines: readonly string[], now: string): { state: AppState; record: RuleRecord; result: ValidationResult } {
   assertCurrent(state, record, "gate run");
-  const result = runValidationGate({ rule: record.rule, sampleLines, otherLayoutSamples: otherSamples(record.rule.layoutId), ranAt: now, ...(record.fieldDeclarations ? { fieldDeclarations: record.fieldDeclarations } : {}) });
+  const result = runValidationGate({ rule: record.rule, sampleLines, otherLayoutSamples: otherSamples(record.rule.layoutId), ranAt: now, ...(record.fieldDeclarations ? { fieldDeclarations: record.fieldDeclarations } : {}), ...(record.optionalConfirmed ? { optionalConfirmed: record.optionalConfirmed } : {}) });
   const updated = recordValidation(record, result, now);
   return { state: { ...replace(state, record, updated), validations: { ...state.validations, [result.runId]: result } }, record: updated, result };
 }
@@ -146,9 +146,9 @@ export function approveRecord(state: AppState, record: RuleRecord, name: string,
 }
 
 /** (D54, Claude Code, 4 Dec 2026) a person declares which slots may vary; the record returns to draft (gate and approval again). */
-export function declareRecordFields(state: AppState, record: RuleRecord, declarations: FieldDeclarations, by: string, now: string): { state: AppState; record: RuleRecord } {
+export function declareRecordFields(state: AppState, record: RuleRecord, declarations: FieldDeclarations, by: string, now: string, optionalConfirmed: readonly string[] = []): { state: AppState; record: RuleRecord } {
   assertCurrent(state, record, "field declaration");
-  const updated = declareFields(record, declarations, by, now);
+  const updated = declareFields(record, declarations, by, now, optionalConfirmed);
   return { state: replace(state, record, updated), record: updated };
 }
 
@@ -199,14 +199,33 @@ export function loadState(storage: Pick<Storage, "getItem"> | undefined, now: st
  * verifyIntegrity (with a reason). The two DEMO SEED layouts are reproducible, so an invalidated seed record is
  * replaced by a fresh seed approval; anything a visitor approved stays invalidated until they re-review it.
  */
-export const MIGRATION_REASONS = new Set(["approval-predates-field-policy", "rule-not-a-line-template"]);
+export const MIGRATION_REASONS = new Set(["approval-predates-field-policy", "approval-predates-current-semantics", "rule-not-a-line-template"]);
+
+/**
+ * (D61, Claude Code, 4 Dec 2026) The demo seed records, identified EXACTLY: layout, the canonical content hash of the
+ * recorded AI draft each was approved from (unchanged since 28 Nov 2026), the seed approver and the seed time. A
+ * record is replaced by a fresh seed approval only if it is intact and matches all four; a name alone never suffices.
+ */
+export const HISTORICAL_SEED_RECORDS: Readonly<Record<string, { contentHash: string; approvedBy: string; approvedAt: string }>> = {
+  cbc: { contentHash: "c7b29772ae7c4ef7787ca1381eea46f4ed66b045c82002097323df76a5b20703", approvedBy: SEED_APPROVER, approvedAt: SEED_TIME },
+  bmp: { contentHash: "cc53b826696aa394fc9023fc748497b4b57f0d10716a1fe62a1e901f555d4546", approvedBy: SEED_APPROVER, approvedAt: SEED_TIME },
+};
+export function isExactHistoricalSeed(r: RuleRecord): boolean {
+  const expected = HISTORICAL_SEED_RECORDS[r.rule.layoutId];
+  if (!expected) return false;
+  const h = computeRuleHash(r.rule);
+  return h === expected.contentHash && r.contentHash === h && r.approvalRecord?.ruleContentHash === h
+    && r.approvalRecord.approvedBy === expected.approvedBy && r.approvalRecord.approvedAt === expected.approvedAt;
+}
 function migrate(s: AppState): AppState {
   const fresh = seedState();
   let records = s.records;
   let validations = s.validations;
   for (const f of fresh.records) {
-    // Only an intact seed record (its rule still hashes to its approval) is replaced; tampering stays visible.
-    const old = records.find((r) => r.rule.layoutId === f.rule.layoutId && r.status === "invalidated" && MIGRATION_REASONS.has(r.invalidationReason ?? "") && r.approvalRecord?.approvedBy === SEED_APPROVER && computeRuleHash(r.rule) === r.approvalRecord?.ruleContentHash);
+    // Only the EXACT historical seed record is replaced (D61). Visitor rules (even with the seed's name), modified
+    // or tampered records and unknown legacy rules are never overwritten: they stay invalidated, with a reason.
+    if (f.contentHash !== HISTORICAL_SEED_RECORDS[f.rule.layoutId]?.contentHash) continue;
+    const old = records.find((r) => r.rule.layoutId === f.rule.layoutId && r.status === "invalidated" && MIGRATION_REASONS.has(r.invalidationReason ?? "") && isExactHistoricalSeed(r));
     if (!old || records.some((r) => r.rule.layoutId === f.rule.layoutId && r.status === "active")) continue;
     records = records.map((r) => (r === old ? f : r));
     validations = { ...validations, [f.validationRunId!]: fresh.validations[f.validationRunId!]! };

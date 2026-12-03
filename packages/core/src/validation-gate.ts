@@ -14,7 +14,7 @@
 import { evaluateProposal } from "./engine.js";
 import { compileExpression, runFullMatch } from "./expression-runner.js";
 import { computeRuleHash, sha256Hex } from "./rule-hash.js";
-import { parseLineTemplate, BLANK_FORMS, roleProblems, policyHash, listFieldSlots, declarationAllows, declarationShapeProblem, type FieldDeclarations, type FieldPolicy } from "./line-template.js";
+import { parseLineTemplate, BLANK_FORMS, roleProblems, policyHash, listFieldSlots, declarationAllows, declarationShapeProblem, optionalCandidates, SEMANTICS_VERSIONS, type FieldDeclarations, type FieldPolicy } from "./line-template.js";
 import type {
   ExtractionRule,
   LineClassification,
@@ -42,6 +42,8 @@ export interface GateInput {
   ranAt: string;
   /** (D54, Claude Code, 4 Dec 2026) slots a human declared variable (the record's fieldDeclarations). Every other slot is fixed. */
   fieldDeclarations?: FieldDeclarations;
+  /** (D60) Optional items the named reviewer confirmed; every other AI-proposed optional item is gated as REQUIRED. */
+  optionalConfirmed?: readonly string[];
 }
 
 export const INJECTED_LINE = "HIV SCREEN           REACTIVE";
@@ -58,7 +60,7 @@ export function runValidationGate(input: GateInput): ValidationResult {
 
   // The field policy comes from the clean sample (its witness values) plus declared overrides, and every case
   // below is evaluated under it: the gate tests exactly what will run after approval.
-  const policy = buildFieldPolicy(rule, safeEvaluate(rule, sampleLines), input.fieldDeclarations ?? {});
+  const policy = buildFieldPolicy(rule, safeEvaluate(rule, sampleLines), input.fieldDeclarations ?? {}, input.optionalConfirmed ?? []);
   const pHash = policyHash(policy);
   const evaluate = (lines: readonly string[]): ProcessingResult => {
     const r = safeEvaluate(rule, lines, policy);
@@ -170,6 +172,10 @@ export function runValidationGate(input: GateInput): ValidationResult {
       : declarationShapeProblem(d) ?? (sampleValues ?? []).map((v) => declarationAllows(d, v)).find((x) => x !== null) ?? null;
     if (why) nonTemplate.push({ i: Number(k.split(":")[0]), c: rule.lineClassifications[Number(k.split(":")[0])] ?? rule.lineClassifications[0]!, t: { ok: false, errors: [`declaration ${k}: ${why}${sampleValues && !declarationShapeProblem(d) && slotKeys.has(k) ? " (the sample's own value must satisfy it)" : ""}`] } });
   }
+  const candidates = new Set(optionalCandidates(rule).map((x) => x.key));
+  for (const k of input.optionalConfirmed ?? []) {
+    if (!candidates.has(k)) nonTemplate.push({ i: Number(k.split(":")[1] ?? 0), c: rule.lineClassifications[Number(k.split(":")[1] ?? 0)] ?? rule.lineClassifications[0]!, t: { ok: false, errors: [`optional confirmation ${k}: the rule does not propose that item as optional`] } });
+  }
   structural("LS-template", "Every classification is a line template (literal anchor, typed fields, no alternation or wildcards)",
     nonTemplate.length === 0 ? null : nonTemplate.slice(0, 4).map((x) => `${x.c.kind}[${x.i}]: ${x.t.errors[0]}`).join(" | ") + (nonTemplate.length > 4 ? ` | and ${nonTemplate.length - 4} more` : ""));
   const used = new Set(clean.lineAccountingSummary.lineBreakdown.map((e) => e.classificationId).filter(Boolean));
@@ -186,7 +192,8 @@ export function runValidationGate(input: GateInput): ValidationResult {
     const line = sampleLines[ln] ?? "";
     const id = ex.measurementId;
 
-    if (ex.required !== false) {
+    // Effectively required unless the rule proposes it optional AND a named reviewer confirmed that (D60).
+    if (!(ex.required === false && policy.optional.includes(`measurement:${rule.lineClassifications.indexOf(ex)}`))) {
       add(`LS-${id}-removed`, `${ex.measurementName} line removed (truncation)`, "P1", "layout-specific",
         sampleLines.filter((_, i) => i !== ln), "refusal", reportsMissing(ex.measurementName));
     }
@@ -426,7 +433,7 @@ function describeLine(line: string): string {
  * (D54, Claude Code, 4 Dec 2026) the field policy for a rule. Nothing is inferred: a slot varies only if a human declared it (with a
  * type the engine validates); EVERY other slot is fixed to the value(s) the onboarding sample showed.
  */
-export function buildFieldPolicy(rule: ExtractionRule, clean: ProcessingResult, declared: FieldDeclarations): FieldPolicy {
+export function buildFieldPolicy(rule: ExtractionRule, clean: ProcessingResult, declared: FieldDeclarations, optional: readonly string[] = []): FieldPolicy {
   const fixed: Record<string, string[]> = {};
   rule.lineClassifications.forEach((c, i) => {
     const t = parseLineTemplate(c.lineMatchExpression, c.kind, c.kind === "extract" ? c.expectedUnit : undefined);
@@ -439,5 +446,5 @@ export function buildFieldPolicy(rule: ExtractionRule, clean: ProcessingResult, 
   });
   const decl: FieldDeclarations = {};
   for (const k of Object.keys(declared).sort()) decl[k] = declared[k]!;
-  return { declared: decl, fixed };
+  return { versions: { ...SEMANTICS_VERSIONS }, declared: decl, fixed, optional: [...new Set(optional)].sort() };
 }

@@ -30,6 +30,7 @@ import {
   createDraft,
   declareFields,
   listFieldSlots,
+  optionalCandidates,
   type FieldDeclaration,
   type FieldDeclarations,
   parseRuleProposal,
@@ -53,6 +54,7 @@ import { SyntheticDataError, assertSyntheticSample, atomicWriteFile, buildGateIn
 export const REVIEW_USAGE =
   "Usage: node scripts/review-repair.ts <repair-recording.json> [--before <failed-draft.json>] [--rules <rules.json>] [--out <approved-rules.json>] [--review-only] [--declare <cls>:<slot>=<type>[:<param>] ...]\n" +
   "  --declare: date | time | code:<width> | digits:<min>-<max> | decimal:<min>-<max> | word:<WORD,WORD>; every slot not declared stays fixed to the sample.\n" +
+  "  --optional <line:i|measurement:i>: allow an AI-proposed optional item to be missing (confirmed at approval); every other item is required.\n" +
   "  Approval needs an interactive terminal; no flag can supply it. --out is required to approve and must differ from --rules.";
 export const DEFAULT_RULES = "examples/demo-rules.json";
 const HASH_PREFIX = 12;
@@ -76,6 +78,8 @@ export interface ReviewArgs {
   reviewOnly: boolean;
   /** (D54) Slots declared variable with --declare <cls>:<slot>=<type>[:<param>]; each is confirmed at approval. */
   declarations: FieldDeclarations;
+  /** (D60) AI-proposed optional items the reviewer allows to be missing, via --optional <line:i|measurement:i>. */
+  optional: string[];
 }
 export type ParsedReviewArgs = { ok: true; args: ReviewArgs } | { ok: false; error: string };
 const BYPASS_FLAGS = new Set(["--yes", "-y", "--approve", "--approver", "--name", "--force", "--no-prompt", "--non-interactive", "--acknowledge", "--ack"]);
@@ -102,6 +106,7 @@ export function parseReviewArgs(argv: readonly string[]): ParsedReviewArgs {
   const o: { before?: string; rules?: string; out?: string } = {};
   let reviewOnly = false;
   const declarations: FieldDeclarations = {};
+  const optional: string[] = [];
   const seen = new Set<string>();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
@@ -114,6 +119,14 @@ export function parseReviewArgs(argv: readonly string[]): ParsedReviewArgs {
         if (typeof d === "string") return { ok: false, error: d };
         if (declarations[d.key]) return { ok: false, error: `slot ${d.key} declared twice` };
         declarations[d.key] = d.decl;
+        i++;
+        continue;
+      }
+      if (a === "--optional") {
+        const v = argv[i + 1] ?? "";
+        if (!/^(line|measurement):\d+$/.test(v)) return { ok: false, error: "--optional needs line:<index> or measurement:<index> (see the review's list of AI-proposed optional items)" };
+        if (optional.includes(v)) return { ok: false, error: `${v} given twice` };
+        optional.push(v);
         i++;
         continue;
       }
@@ -136,7 +149,7 @@ export function parseReviewArgs(argv: readonly string[]): ParsedReviewArgs {
     recording = a;
   }
   if (recording === undefined) return { ok: false, error: "missing <repair-recording.json>" };
-  const args: ReviewArgs = { recording, rules: o.rules ?? DEFAULT_RULES, reviewOnly, declarations };
+  const args: ReviewArgs = { recording, rules: o.rules ?? DEFAULT_RULES, reviewOnly, declarations, optional: optional.sort() };
   if (o.before !== undefined) args.before = o.before;
   if (o.out !== undefined) args.out = o.out;
   return { ok: true, args };
@@ -182,7 +195,7 @@ function ruleFromResponse(json: Record<string, unknown>, what: string): Extracti
   return parsed.rule;
 }
 
-export function buildReview(input: { recordingText: string; beforeText?: string; rulesText: string; now: string; declarations?: FieldDeclarations }): ReviewPackage {
+export function buildReview(input: { recordingText: string; beforeText?: string; rulesText: string; now: string; declarations?: FieldDeclarations; optional?: readonly string[] }): ReviewPackage {
   const rec = parseJson(input.recordingText, "the repair recording");
   const layoutId = rec.layoutId;
   if (typeof layoutId !== "string" || !Object.prototype.hasOwnProperty.call(LAYOUT_SAMPLES, layoutId)) {
@@ -225,8 +238,9 @@ export function buildReview(input: { recordingText: string; beforeText?: string;
   const created = createDraft(rule, source, input.now);
   // Declarations come from the command line and are confirmed one by one at the approval prompts.
   // Shown and gated now; re-made under the approver's own name at the approval prompts.
-  const draft0 = Object.keys(declared).length ? declareFields(created, declared, "(pending: the approver)", input.now) : created;
-  const validation = runValidationGate({ ...buildGateInput(rule), fieldDeclarations: declared });
+  const optional = [...(input.optional ?? [])];
+  const draft0 = Object.keys(declared).length || optional.length ? declareFields(created, declared, "(pending: the approver)", input.now, optional) : created;
+  const validation = runValidationGate({ ...buildGateInput(rule), fieldDeclarations: declared, optionalConfirmed: optional });
   const draft = recordValidation(draft0, validation, input.now);
 
   const changeVsBefore = summarizeRuleChange(beforeRule, rule, sample.lines);
@@ -314,6 +328,12 @@ export function renderReview(p: ReviewPackage): string {
   out.push(CHANGE_FOOTER);
   if (p.rejectedRecords.length) out.push(`Records in the rules file that no longer verify and are ignored: ${p.rejectedRecords.join("; ")}`);
   out.push("");
+  const cands = optionalCandidates(p.draft.rule);
+  out.push("");
+  out.push(cands.length
+    ? "Items the AI proposed as OPTIONAL (each is REQUIRED unless allowed with --optional <item> and confirmed at approval):"
+    : "Items the AI proposed as optional: none.");
+  for (const c of cands) out.push(`  ${c.key.padEnd(15)} ${(p.draft.optionalConfirmed ?? []).includes(c.key) ? "MAY BE MISSING (to be confirmed)" : "REQUIRED"}  ${c.label}`);
   out.push("Variable slots (every slot not declared is FIXED to the sample's value; declare with --declare <slot>=<type>):");
   for (const sl of listFieldSlots(p.draft.rule, LAYOUT_SAMPLES[p.layout].lines)) {
     const d = p.draft.fieldDeclarations?.[sl.key];
@@ -355,6 +375,7 @@ export async function runReview(argv: readonly string[], io: ReviewIo): Promise<
       rulesText: io.readText(a.rules),
       now,
       declarations: a.declarations,
+      optional: a.optional,
     });
   } catch (e) {
     if (e instanceof ReviewError || e instanceof SyntheticDataError) {
@@ -404,6 +425,14 @@ export async function runReview(argv: readonly string[], io: ReviewIo): Promise<
         return 1;
       }
     }
+    for (const k of pkg.draft.optionalConfirmed ?? []) {
+      const item = optionalCandidates(pkg.draft.rule).find((c) => c.key === k);
+      const typed = (await io.ask(`${item?.label ?? k} may be MISSING from later printouts. Type ${k} to confirm: `)).trim();
+      if (typed !== k) {
+        io.log("Optional item not confirmed. Aborted: nothing was approved or written.");
+        return 1;
+      }
+    }
     if (pkg.required > 0) {
       const ack = (await io.ask(`Type ${pkg.required} to confirm you have read the ${pkg.required} change warning(s) above: `)).trim();
       if (ack !== String(pkg.required)) {
@@ -430,9 +459,9 @@ export async function runReview(argv: readonly string[], io: ReviewIo): Promise<
     // Re-make the declarations under the approver's own name, then re-run the (deterministic) complete gate.
     let draft = pkg.draft;
     let validation = pkg.validation;
-    if (Object.keys(pkg.draft.fieldDeclarations ?? {}).length > 0) {
-      const declared = declareFields(pkg.draft, pkg.draft.fieldDeclarations!, name, now);
-      validation = runValidationGate({ ...buildGateInput(pkg.draft.rule), fieldDeclarations: declared.fieldDeclarations! });
+    if (Object.keys(pkg.draft.fieldDeclarations ?? {}).length > 0 || (pkg.draft.optionalConfirmed ?? []).length > 0) {
+      const declared = declareFields(pkg.draft, pkg.draft.fieldDeclarations ?? {}, name, now, pkg.draft.optionalConfirmed ?? []);
+      validation = runValidationGate({ ...buildGateInput(pkg.draft.rule), fieldDeclarations: declared.fieldDeclarations ?? {}, optionalConfirmed: declared.optionalConfirmed ?? [] });
       draft = recordValidation(declared, validation, now);
     }
     approved = approve(draft, validation, name, scope, now);

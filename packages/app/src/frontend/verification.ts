@@ -64,6 +64,9 @@ export function findings(r: ProcessingResult): { primary: Finding[]; alsoUnverif
     const these = structural.filter((o) => o.detail.startsWith(`A ${kind} line`));
     if (these.length) primary.push({ line: null, title, detail: these.map((o) => o.detail).join(" "), reason: "missing-structural-line" });
   }
+  // (D60) A line the AI proposed as optional but no reviewer confirmed: required, and named as such, not as a cut-off end.
+  const otherStructural = structural.filter((o) => !o.detail.startsWith("A header line") && !o.detail.startsWith("A footer line"));
+  if (otherStructural.length) primary.push({ line: null, title: "A required line is missing", detail: otherStructural.map((o) => o.detail).join(" "), reason: "missing-structural-line" });
   for (const o of off) {
     if (o.reason === "input-too-large" || o.reason === "timeout") {
       primary.push({ line: null, title: o.reason === "timeout" ? "Processing time budget exceeded" : "Printout exceeds processing limits", detail: o.detail, reason: o.reason });
@@ -166,7 +169,9 @@ export function checks(r: ProcessingResult, rule?: RuleRecord): Check[] {
   const structural = off.filter((o) => o.reason === "missing-structural-line");
   const parts: string[] = [];
   if (missing.length) parts.push(`Not found on an explained line: ${missing.map((o) => quotedName(o.detail) ?? "?").join(", ")}.`);
-  if (structural.length) parts.push(`${plural(structural.length, "required header or footer line")} missing: the printout looks cut off.`);
+  const cutOff = structural.filter((o) => o.detail.startsWith("A header line") || o.detail.startsWith("A footer line")).length;
+  if (cutOff) parts.push(`${plural(cutOff, "required header or footer line")} missing: the printout looks cut off.`);
+  if (structural.length > cutOff) parts.push(`${plural(structural.length - cutOff, "other required line")} missing.`);
   for (const n of r.notes ?? []) parts.push(`Note: ${n.detail}`);
   out.push({
     id: "complete",

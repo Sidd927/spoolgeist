@@ -89,19 +89,59 @@
       "change": "Accepts an optional role on header/footer/ignore classifications.",
       "date": "2026-12-04",
       "by": "Claude Code"
+    },
+    {
+      "decision": "D59,D60",
+      "file": "packages/core/src/engine.ts",
+      "sha256Before": "bb8f41f155094358adf9870256b557525fdcdf30b5eaf82a2141a6ae855046de",
+      "change": "Processing refuses an approval whose grammar/role versions differ from the engine's, whose approved-artifact digest does not match, or whose optional confirmations differ from the record's; an AI-proposed optional line or measurement is required unless a reviewer confirmed it; a confirmed absent item is reported as a note. IntegrityError takes a full-text detail. A missing unconfirmed optional line, and a note for a confirmed one, name the line by its role and printed text.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D59,D60",
+      "file": "packages/core/src/line-template.ts",
+      "sha256Before": "8675a6d178333ceadb8c525b5e77eddbf02a8d82efb9f4574ab6a26ef73fb9e1",
+      "change": "Grammar and role-semantics version constants; field policy carries versions and confirmed optional items; approvedArtifactDigest over rule hash and policy hash; versionProblem; optionalCandidates lists the AI-proposed optional items. templateLiteralText renders a slot-free template as printed text for people.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D59,D60",
+      "file": "packages/core/src/rule-lifecycle.ts",
+      "sha256Before": "eb1c3a2594650f5d9d3126de9ecfedb8d35b00e061cf0ffd2f5972ee71635095",
+      "change": "declareFields records optional-item confirmations under the named declarer; evidence with other versions or confirmations is refused; approve records the artifact digest; modify clears confirmations; verifyIntegrity adds approval-predates-current-semantics and checks confirmations and the digest.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D59,D60",
+      "file": "packages/core/src/types.ts",
+      "sha256Before": "5490fbb924d9dad00a0d07ab24b9ba557570bfacc5293cbb07b69363be6041fe",
+      "change": "ApprovalRecord.artifactDigest; RuleRecord.optionalConfirmed; optional-line-absent and optional-measurement-absent notes.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D59,D60",
+      "file": "packages/core/src/validation-gate.ts",
+      "sha256Before": "9a353c26e3101e85a7ac274497303c1ec06fd9ba5bb20105574256512901bb38",
+      "change": "GateInput.optionalConfirmed; the field policy records the grammar/role versions and the confirmed optional items; a confirmation for an item the rule does not propose fails LS-template; the removed-measurement case is skipped only for a confirmed optional measurement.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
     }
   ],
   "files": {
     "packages/core/src/decimal.ts": "ff2297ab63915f4a71729dc5a8bc11aee5ff974c6e3b1689dd2ef6b30833759f",
-    "packages/core/src/engine.ts": "bb8f41f155094358adf9870256b557525fdcdf30b5eaf82a2141a6ae855046de",
+    "packages/core/src/engine.ts": "c0668a1753cd1771baf3a3c00063fbf29f6dbe30c094c05e99eb94436b46e2b9",
     "packages/core/src/expression-runner.ts": "2bdaa95ad8d25f2669f368f5c201f61f3b2307368edecb4190a7935188b13f69",
     "packages/core/src/ingest.ts": "7da670cffc017ea42ab6da327e17996fee87cc4fae8b6a357fa8addb5e153229",
-    "packages/core/src/line-template.ts": "8675a6d178333ceadb8c525b5e77eddbf02a8d82efb9f4574ab6a26ef73fb9e1",
+    "packages/core/src/line-template.ts": "44ce98b72cf377a2e7125c98322ee2a3c12ecefe3aa461464670c2e8c4934999",
     "packages/core/src/onboarding-prompt.ts": "ddb9e0363a377ebcad3e8272093e94772207026e651af64ac2cfa9ff0b0bd4ef",
     "packages/core/src/rule-hash.ts": "88f9bbc05ecb248f602743c675de121e48473ae56453db26894293b8f809e2a8",
-    "packages/core/src/rule-lifecycle.ts": "eb1c3a2594650f5d9d3126de9ecfedb8d35b00e061cf0ffd2f5972ee71635095",
+    "packages/core/src/rule-lifecycle.ts": "b7a19453030ffc005a39f40492f42f47d50a6e70b4a51cc331f07ddfe334a342",
     "packages/core/src/rule-proposal.ts": "75b26693cb29af426ded82d5322f5876cf67517b7fcbab186bfd55d5dbeffd44",
-    "packages/core/src/types.ts": "5490fbb924d9dad00a0d07ab24b9ba557570bfacc5293cbb07b69363be6041fe",
-    "packages/core/src/validation-gate.ts": "9a353c26e3101e85a7ac274497303c1ec06fd9ba5bb20105574256512901bb38"
+    "packages/core/src/types.ts": "f64e6a4e910a5ff1d632ad2ff7466e33bfab63f4ba00c607c69b97be0922cc60",
+    "packages/core/src/validation-gate.ts": "9241c6f862c41d0fdbee75740b1ebb98c093fb2498a0e22a50bad587b541e0d7"
   }
 }

@@ -141,8 +141,11 @@ describe("D53 line roles", () => {
     expect(r.state).toBe("refusal");
     expect(r.offendingLines?.map((o) => o.reason)).toContain("missing-structural-line");
   });
-  it("D55: an absent optional (literal) line is accepted but noted", () => {
-    const r = processReport(report(CBC_LINES.filter((l) => !/^-{20,}$/.test(l))), activeRecord());
+  it("D55/D60: an absent optional line is accepted with a note only when a reviewer confirmed it optional", () => {
+    const noRules = report(CBC_LINES.filter((l) => !/^-{20,}$/.test(l)));
+    expect(processReport(noRules, activeRecord()).state).toBe("refusal");
+    const ruleLine = cbcRule().lineClassifications.findIndex((c) => c.lineMatchExpression === "-{20,}");
+    const r = processReport(noRules, activeRecord(cbcRule(), CBC_LINES, FIXTURE_DECLARATIONS, [`line:${ruleLine}`]));
     expect(r.state).toBe("accepted");
     expect(r.notes?.map((n) => n.kind)).toEqual(["optional-line-absent"]);
   });

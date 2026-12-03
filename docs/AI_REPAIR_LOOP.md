@@ -47,13 +47,14 @@ A passing repair prints a change summary against the failed draft, with warnings
 ## Feedback and declarations since 4 Dec 2026
 - **Feedback (D56).** Structural failures (`LS-template`: a pattern that is not a line template, for example the seed's `.*`; `LS-unexercised`) come first. Each failure detail is capped at 400 characters with a visible "[truncated]" marker, and cases that do not fit are counted in an explicit `OMITTED` item. This departs from this spec's original "over-size feedback throws" rule; it still throws if not even one item fits.
 - **Field declarations (D54).** A repaired rule's variable slots are fixed to the sample until the approving human declares them (`--declare 3:f0=code:5 …` in the review CLI). Each declaration is confirmed slot by slot at approval, and the declarer must be the approver.
+- **Optional items (D60).** The review lists every item the AI proposed as optional (an optional-role line or a measurement with `required: false`) as REQUIRED. Only `--optional line:<i>` or `--optional measurement:<i>`, confirmed at approval by typing the key, lets it be missing; the confirmation is bound into the approval with the grammar and role versions (D59). The recorded CBC repair proposes none.
 
 ## Review and approve a repaired draft (CLI)
 ```bash
 npm run review:demo        # review only: shows the diff and warnings, approves nothing
 node scripts/review-repair.ts <repair-recording.json> --rules <rules.json> --out <new-rules.json>
 ```
-The second form needs an interactive terminal. It asks you to type the warning count, your full name and the first 12 characters of the content hash, then writes `<new-rules.json>` and `<new-rules.json>.audit.json`. `--out` must differ from `--rules`; the input is never overwritten. No flag can supply the answers.
+The second form needs an interactive terminal. It asks you to type your full name, each `--declare`d slot key, each `--optional` item key, the warning count and the first 12 characters of the content hash, then writes `<new-rules.json>` and `<new-rules.json>.audit.json`. `--out` must differ from `--rules`; the input is never overwritten. No flag can supply the answers.
 
 ## Limits, stated plainly
 - One layout (CBC), one seed, **one live run, repaired on the first attempt** (one call). That is evidence the loop can work, not evidence that multi-attempt live repair is reliable. Retries, the attempt cap, feedback hashes, malformed output, provider failure and cancellation are tested with a **mock provider**, not with a live model. The held-out result is evidence under one generator, not a proof.

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { compileExpression, parseRuleProposal, runExpression, type RuleRecord, type ValidationResult } from "@spoolgeist/core";
-import { FieldDeclarationsEditor, toDeclarations, type DeclState } from "../components/FieldDeclarationsEditor.js";
+import { FieldDeclarationsEditor, toDeclarations, toOptional, type DeclState } from "../components/FieldDeclarationsEditor.js";
 import { useApp } from "../context.js";
 import { RECORDINGS, type DraftRecording } from "../demo/recordings.js";
 import { LIPID_ONBOARD } from "../demo/samples.js";
@@ -69,16 +69,19 @@ export function Teach({ jobId }: { jobId: string | null }) {
   };
   // (D54, Claude Code, 4 Dec 2026) the NAMED reviewer declares which parts of the printout change from one printout to the next.
   const [decl, setDecl] = useState<Record<string, DeclState>>({});
+  const [optional, setOptional] = useState<Record<string, boolean>>({});
   const doGate = () => {
     if (!draft) return;
     let rec = draft;
     let st = app.state;
     const { declarations, errors } = toDeclarations(draft.rule, lines, decl);
+    const opt = toOptional(optional);
     if (errors.length) return setError(errors.join("; "));
-    if (Object.keys(declarations).length > 0 && name.trim().length < 3) return setError("Type your name before declaring what varies: you will approve what you declare.");
-    if (JSON.stringify(declarations) !== JSON.stringify(rec.fieldDeclarations ?? {}) || (Object.keys(declarations).length > 0 && rec.fieldDeclarationsBy !== name.trim())) {
+    const decides = Object.keys(declarations).length > 0 || opt.length > 0;
+    if (decides && name.trim().length < 3) return setError("Type your name before declaring what varies or what may be missing: you will approve what you decide.");
+    if (JSON.stringify(declarations) !== JSON.stringify(rec.fieldDeclarations ?? {}) || JSON.stringify(opt) !== JSON.stringify(rec.optionalConfirmed ?? []) || (decides && rec.fieldDeclarationsBy !== name.trim())) {
       try {
-        const d = declareRecordFields(st, rec, declarations, name.trim() || "nobody (no field declared)", app.now());
+        const d = declareRecordFields(st, rec, declarations, name.trim() || "nobody (no field declared)", app.now(), opt);
         st = d.state;
         rec = d.record;
       } catch (e) {
@@ -181,7 +184,7 @@ export function Teach({ jobId }: { jobId: string | null }) {
               {!gate ? (
                 <div className="panel panel-pad stack">
                   <p>The gate builds dozens of tampered copies of the printout: words appended to every line, a foreign line, values and units swapped, results removed or doubled, other layouts. The draft must refuse or flag every one, and still accept the clean printout.</p>
-                  <FieldDeclarationsEditor rule={draft.rule} lines={lines} value={decl} onChange={setDecl} name={name} onName={setName} />
+                  <FieldDeclarationsEditor rule={draft.rule} lines={lines} value={decl} onChange={setDecl} name={name} onName={setName} optional={optional} onOptional={setOptional} />
                   <div><button className="btn btn-primary" onClick={doGate}>Run the gate</button></div>
                 </div>
               ) : (

@@ -64,7 +64,7 @@ describe("arguments: approval cannot be supplied on the command line", () => {
     if (!r.ok) expect(r.error).toContain("cannot be given on the command line");
   });
   it("accepts the documented flags and defaults --rules", () => {
-    expect(parseReviewArgs([REC_PATH, "--review-only"])).toEqual({ ok: true, args: { recording: REC_PATH, rules: "examples/demo-rules.json", reviewOnly: true, declarations: {} } });
+    expect(parseReviewArgs([REC_PATH, "--review-only"])).toEqual({ ok: true, args: { recording: REC_PATH, rules: "examples/demo-rules.json", reviewOnly: true, declarations: {}, optional: [] } });
     expect(parseReviewArgs([REC_PATH, "--out", "o.json", "--rules", "r.json", "--before", "b.json"]).ok).toBe(true);
   });
   it.each([[[]], [[REC_PATH, REC_PATH]], [[REC_PATH, "--out"]], [[REC_PATH, "--wat"]], [[REC_PATH, "--out", "a", "--out", "b"]]])("rejects %j", (argv) => {
@@ -266,5 +266,68 @@ describe("D54: declaring variable slots at review", () => {
     expect(await runReview([REC_PATH, "--review-only", ...DECL], h.io)).toBe(0);
     expect(h.out()).toMatch(/3:f0 +sample "00417" +VARIES: a 5-digit code/);
     expect(h.out()).toMatch(/4:f1 +sample "EAST" +fixed/);
+  });
+});
+
+/* D60 (Claude Code, 4 Dec 2026): an AI draft that proposes a measurement as optional. The review lists it as REQUIRED;
+   only --optional plus a typed confirmation by the approver lets it be missing, and that decision is in the approval. */
+describe("D60: AI-proposed optional items in the review CLI", () => {
+  const optRec = (() => {
+    const d = JSON.parse(recText) as { responseText: string };
+    const rule = JSON.parse(d.responseText) as { lineClassifications: { kind: string; measurementId?: string; required?: boolean }[] };
+    for (const c of rule.lineClassifications) if (c.kind === "extract" && c.measurementId === "plt") c.required = false;
+    return JSON.stringify({ ...d, responseText: JSON.stringify(rule) });
+  })();
+  const OPT = "opt-recording.json";
+  const KEY = "measurement:9";
+  const pkg = buildReview({ recordingText: optRec, rulesText, now: T, optional: [KEY] });
+  const h12 = pkg.draft.contentHash.slice(0, 12);
+  const noPlt = { lines: LAYOUT_SAMPLES.cbc.lines.filter((l) => !l.startsWith("PLATELETS")), sourceName: "t", capturedAt: T };
+  const answers = (confirm: string) => ["Dr. Test Approver", confirm, String(pkg.required), h12];
+  async function run(args: string[], ans: string[]) {
+    const h = makeIo(ans, { files: { [OPT]: optRec } });
+    const code = await runReview([OPT, "--out", "approved.json", ...args], h.io);
+    const out = h.writes["approved.json"] ? (JSON.parse(h.writes["approved.json"]) as { records: RuleRecord[] }).records.find((r) => r.rule.layoutId === "cbc") : undefined;
+    return { h, code, rec: out };
+  }
+  it("the review lists the proposed-optional measurement, as REQUIRED unless --optional is given", () => {
+    expect(renderReview(buildReview({ recordingText: optRec, rulesText, now: T }))).toMatch(/measurement:9 +REQUIRED/);
+    expect(renderReview(pkg)).toMatch(/measurement:9 +MAY BE MISSING \(to be confirmed\)/);
+    expect(renderReview(review)).toContain("Items the AI proposed as optional: none.");
+  });
+  it("--optional must name an item; malformed or repeated values are usage errors", () => {
+    expect(parseReviewArgs([OPT, "--optional", "plt"]).ok).toBe(false);
+    expect(parseReviewArgs([OPT, "--optional", KEY, "--optional", KEY]).ok).toBe(false);
+    expect(parseReviewArgs([OPT, "--review-only", "--optional", KEY])).toMatchObject({ ok: true, args: { optional: [KEY] } });
+  });
+  it("--optional for an item the rule does NOT propose fails the gate; nothing is prompted or written", async () => {
+    const { h, code } = await run(["--optional", "line:0"], answers("line:0"));
+    expect(code).toBe(1);
+    expect(h.asked).toEqual([]);
+    expect(h.writes).toEqual({});
+  });
+  it("without --optional: approved as REQUIRED, and a printout without PLT is refused", async () => {
+    const { code, rec } = await run([], ["Dr. Test Approver", String(buildReview({ recordingText: optRec, rulesText, now: T }).required), h12]);
+    expect(code).toBe(0);
+    expect(rec!.optionalConfirmed ?? []).toEqual([]);
+    expect(processReport(noPlt, rec!).state).toBe("refusal");
+  });
+  it("the item must be confirmed by typing its key; a wrong answer aborts with nothing written", async () => {
+    const { h, code } = await run(["--optional", KEY], answers("yes"));
+    expect(code).toBe(1);
+    expect(h.asked[1]).toMatch(/measurement "Platelets".*may be MISSING from later printouts\. Type measurement:9 to confirm/);
+    expect(h.writes).toEqual({});
+  });
+  it("confirmed: the approver, the item and the rule version are recorded, and its absence is accepted with a note", async () => {
+    const { code, rec } = await run(["--optional", KEY], answers(KEY));
+    expect(code).toBe(0);
+    expect(rec).toMatchObject({ status: "active", optionalConfirmed: [KEY], fieldDeclarationsBy: "Dr. Test Approver", contentHash: pkg.draft.contentHash });
+    expect(rec!.approvalRecord).toMatchObject({ approvedBy: "Dr. Test Approver", fieldPolicy: { optional: [KEY] } });
+    expect(rec!.history.some((e) => e.detail.includes(`optional items confirmed ${KEY}`))).toBe(true);
+    const r = processReport(noPlt, rec!);
+    expect(r.state).toBe("accepted");
+    expect(r.notes?.[0]?.kind).toBe("optional-measurement-absent");
+    const { usable } = usableRecords([rec!], T);
+    expect(usable).toHaveLength(1);
   });
 });

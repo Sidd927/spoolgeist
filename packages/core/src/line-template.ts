@@ -30,6 +30,15 @@
 import { canonicalJson, sha256Hex } from "./rule-hash.js";
 import { compileExpression, runFullMatch } from "./expression-runner.js";
 
+/**
+ * Semantics versions (D59; Claude Code, 4 Dec 2026). Both are written into every field policy, so they are part of
+ * the gate evidence, the policy hash and the approved-artifact digest. Change a version whenever the grammar or the
+ * role rules change meaning: every existing approval then stops running and must be re-reviewed.
+ */
+export const LINE_TEMPLATE_GRAMMAR_VERSION = "line-template/1";
+export const ROLE_SEMANTICS_VERSION = "line-roles/1";
+export const SEMANTICS_VERSIONS = { grammar: LINE_TEMPLATE_GRAMMAR_VERSION, roles: ROLE_SEMANTICS_VERSION } as const;
+
 export type FieldType = "digits" | "letters" | "number" | "decimal" | "choice";
 /** One variable slot of a template: a run of field atoms joined directly or by one of - / : . */
 export interface FieldInfo { name: string; re: string }
@@ -247,7 +256,56 @@ export type FieldDeclarations = Record<string, FieldDeclaration>;
  * What every slot may hold: DECLARED slots vary within their declared type; every other slot is FIXED to the
  * value(s) the onboarding sample showed. Hashed (policyHash) and bound to the validation run and the approval.
  */
-export interface FieldPolicy { declared: FieldDeclarations; fixed: Record<string, string[]> }
+export interface FieldPolicy {
+  /** Grammar and role-semantics versions the gate ran under (D59). */
+  versions: { grammar: string; roles: string };
+  declared: FieldDeclarations;
+  fixed: Record<string, string[]>;
+  /**
+   * Optional items a NAMED reviewer confirmed (D60), as sorted keys "line:<i>" or "measurement:<i>". An item the AI
+   * proposed as optional but that is not listed here is REQUIRED.
+   */
+  optional: string[];
+}
+
+/** SHA-256 over the rule's content hash and the policy hash: the approved artifact (D59). Integrity, not authentication. */
+export function approvedArtifactDigest(ruleContentHash: string, policyHashValue: string): string {
+  return sha256Hex(canonicalJson({ rule: ruleContentHash, policy: policyHashValue }));
+}
+
+/** Why a policy's versions are not the engine's current ones, or null. */
+export function versionProblem(policy: FieldPolicy): string | null {
+  const v = policy.versions;
+  if (!v || v.grammar !== LINE_TEMPLATE_GRAMMAR_VERSION || v.roles !== ROLE_SEMANTICS_VERSION) {
+    return `approved under ${v ? `${v.grammar} / ${v.roles}` : "no recorded versions"}; this engine is ${LINE_TEMPLATE_GRAMMAR_VERSION} / ${ROLE_SEMANTICS_VERSION}`;
+  }
+  return null;
+}
+
+/**
+ * Items the rule itself proposes as OPTIONAL (D60): non-blank lines whose role is optional (separator, comment) and
+ * measurements with required:false. Each must be shown to the reviewer and stays required unless confirmed.
+ */
+export interface OptionalItem { key: string; kind: "line" | "measurement"; index: number; label: string }
+export function optionalCandidates(rule: { lineClassifications: readonly ({ kind: "extract"; measurementName: string; required?: boolean; lineMatchExpression: string } | { kind: "header" | "footer" | "ignore"; lineMatchExpression: string; role?: LineRole })[] }): OptionalItem[] {
+  const out: OptionalItem[] = [];
+  rule.lineClassifications.forEach((c, i) => {
+    if (c.kind === "extract") {
+      if (c.required === false) out.push({ key: `measurement:${i}`, kind: "measurement", index: i, label: `measurement "${c.measurementName}"` });
+    } else {
+      const role = roleOf(c);
+      if (role !== "blank" && !ROLE_RULES[role].required) out.push({ key: `line:${i}`, kind: "line", index: i, label: `${role} line "${templateLiteralText(c.lineMatchExpression, c.kind)}"` });
+    }
+  });
+  return out;
+}
+
+/** The printed text a slot-free template stands for (escapes removed), for people; the expression if it is not one. */
+export function templateLiteralText(src: string, kind: "header" | "footer" | "ignore"): string {
+  const t = parseLineTemplate(src, kind);
+  if (!t.ok || t.elements.some((e) => e.k === "field" || e.k === "group")) return src;
+  return t.elements.map((e) => (e.k === "literal" ? e.text : e.k === "literal-run" ? e.ch.repeat(e.min) : e.k === "space" ? " ".repeat(Math.max(1, e.min)) : "")).join("");
+}
 
 /** SHA-256 of the canonical policy: what the validation run and the approval bind to. */
 export function policyHash(policy: FieldPolicy): string {

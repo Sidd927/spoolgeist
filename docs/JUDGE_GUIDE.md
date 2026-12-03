@@ -33,9 +33,9 @@ Fastest path (about 3 minutes): the overview page runs the real engine on every 
 | A tampered report refused | "A tampered printout" | Line 9 is marked in the margin; nothing is released; "What was checked" stops at "Every line explained". |
 | An accepted report with provenance | "A clean printout" | Select Hemoglobin under "Results released": the exact source characters are marked. It says `AI calls: 0`. |
 | An unfamiliar layout | "An unfamiliar layout" | Nothing is read. |
-| AI rule proposal | Press "Teach Spoolgeist this layout", then "Draft a rule with AI". Before "Run the gate", type your name and mark the account number as a code, the date as a real date and the time as a real time (everything else stays fixed to the printed value) | This **replays a recorded response** from a real model (`claude-sonnet-5-5`) with its prompt hash. You can read the prompt. |
+| AI rule proposal | Press "Teach Spoolgeist this layout", then "Draft a rule with AI". Before "Run the gate", type your name and mark the account number as a code, the date as a real date and the time as a real time (everything else stays fixed to the printed value). The draft proposes the `COMMENT: FASTING SPECIMEN.` line as optional: it stays required unless you tick it | This **replays a recorded response** from a real model (`claude-sonnet-5-5`) with its prompt hash. You can read the prompt. |
 | The validation gate | "Run the gate" | Dozens of generated attacks, grouped by kind, and a panel stating what the gate does not prove. |
-| Human approval | Type the **same** name, tick the box, "Approve and put in use" | The approval is bound to the exact content and to the field declarations; only the person who declared can approve. If you declare nothing, the next patient's printout is refused: their account number and date differ from the sample. |
+| Human approval | Type the **same** name, tick the box, "Approve and put in use" | The approval is bound to the exact content and to the field declarations; only the person who declared can approve. The same holds for optional items you ticked: they are part of what you approve, and a printout missing one is accepted with a visible note; an unticked one is refused. If you declare nothing, the next patient's printout is refused: their account number and date differ from the sample. |
 | Repeat deterministic processing | "Open the next patient's printout" | Accepted, zero AI calls. |
 | A careless edit | Overview: "Loosen one pattern", or Layouts: "Simulate a careless edit" | The hash changes, so the approval is void; the gate catches the loosened pattern. |
 
@@ -45,7 +45,7 @@ Reset anytime with Layouts, then "Reset demo".
 ```bash
 git clone https://github.com/Sidd927/spoolgeist && cd spoolgeist
 npm ci
-npm run typecheck && npm test        # 1,257 pass, 2 skipped (the report writer and a count printer; both run with EVAL_FULL=1)
+npm run typecheck && npm test        # 1,293 pass, 2 skipped (the report writer and a count printer; both run with EVAL_FULL=1)
 ```
 
 ### The printer port (TCP 9100)
@@ -72,7 +72,7 @@ To approve it yourself (this needs an interactive terminal and **you** as the de
 node scripts/review-repair.ts packages/app/src/frontend/demo/recordings/cbc-repair1.json --out /tmp/spoolgeist-approved.json \
   --declare 3:f0=code:5 --declare 3:f1=date --declare 3:f2=time --declare 4:f2=date --declare 4:f3=time --declare 11:f0=code:2
 ```
-You type your full name, then each declared slot's key to confirm it, the warning count, and the first 12 characters of the content hash. (Without `--declare`, every slot stays fixed to the sample, and printouts of other patients are refused.) Approval goes through the real lifecycle function, so it is hash-bound. It writes the new rules file and `/tmp/spoolgeist-approved.json.audit.json`. It never overwrites the input. Load the result into the listener with: `node packages/capture/dist/cli.js --rules /tmp/spoolgeist-approved.json`.
+You type your full name, then each declared slot's key to confirm it, then the key of each item you allowed to be missing with `--optional line:<i>` or `--optional measurement:<i>` (the review lists every item the AI proposed as optional; each stays REQUIRED otherwise; this recorded repair proposes none), the warning count, and the first 12 characters of the content hash. (Without `--declare`, every slot stays fixed to the sample, and printouts of other patients are refused.) Approval goes through the real lifecycle function, so it is hash-bound. It writes the new rules file and `/tmp/spoolgeist-approved.json.audit.json`. It never overwrites the input. Load the result into the listener with: `node packages/capture/dist/cli.js --rules /tmp/spoolgeist-approved.json`.
 
 ### The evidence
 ```bash
@@ -99,6 +99,7 @@ Read the report's "How to read this" and "History" sections too:
 | Real-world validation | **None.** No clinical validation, no customer deployments, no accuracy claim about real printouts. |
 | Printer languages (PCL/PostScript) | Refused, not interpreted. Plain text only. |
 | Evaluation | Generator-specific synthetic evidence. It is not proof of universal safety. Since 4 Dec 2026 "benign" means only variation a person declared (another patient code, real dates and times); see the report's history. |
+| Optional items and versions | An item the AI marks optional (a comment line, a measurement) is required until a person confirms it. Approvals record the template-grammar and line-role versions and a SHA-256 digest of rule plus field policy; an approval under other versions must be re-reviewed. The digest checks integrity of an **unsigned** store; it is not authentication, and the typed name is an acknowledgement label, not an identity. |
 | Line patterns | Since 4 Dec 2026 only **line templates** run: no alternatives, wildcards or optional parts, and every variable slot is fixed unless a named person declares a narrow type. A finite gate cannot prove an arbitrary regex safe, so arbitrary regexes are no longer executed. |
 | Kiro hooks firing in the IDE | **Two of four observed** in Kiro's own session records: the core-safety check (17 runs, each after the Kiro agent wrote a core file) and the release check (30 runs, after spec tasks), on 2 Dec. The failure report and the honesty guard have not been observed firing. Run `node scripts/hooks/evidence.mjs --kiro` on the machine that ran Kiro. |
 

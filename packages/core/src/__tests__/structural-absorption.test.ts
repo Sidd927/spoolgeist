@@ -16,7 +16,7 @@ import { processReport, evaluateProposal } from "../engine.js";
 import { runValidationGate, foreignResultLine } from "../validation-gate.js";
 import { approve, canApprove, createDraft, recordValidation, LifecycleError } from "../rule-lifecycle.js";
 import type { ExtractionRule, ValidationResult } from "../types.js";
-import { CBC_LINES, activeRecord, cbcRule, report } from "./fixtures.js";
+import { CBC_LINES, FIXTURE_DECLARATIONS, activeRecord, cbcRule, report } from "./fixtures.js";
 
 const ranAt = "2026-12-03T00:00:00.000Z";
 const gate = (rule: ExtractionRule) => runValidationGate({ rule, sampleLines: CBC_LINES, ranAt });
@@ -45,9 +45,11 @@ describe("1. required header and footer lines (truncation)", () => {
     expect(r2.state).toBe("refusal");
     expect(r2.offendingLines?.map((o) => o.reason)).toContain("missing-structural-line");
   });
-  it("optional 'ignore' lines may be absent: the clean report without its rule lines is still accepted", () => {
+  it("an AI-proposed optional line may be absent only if a named reviewer confirmed it (D60)", () => {
     const noRules = CBC_LINES.filter((l) => !/^-{20,}$/.test(l));
-    expect(processReport(report(noRules), activeRecord()).state).toBe("accepted");
+    expect(processReport(report(noRules), activeRecord()).state).toBe("refusal"); // proposed optional, not confirmed: required
+    const ruleLine = cbcRule().lineClassifications.findIndex((c) => c.lineMatchExpression === "-{20,}");
+    expect(processReport(report(noRules), activeRecord(cbcRule(), CBC_LINES, FIXTURE_DECLARATIONS, [`line:${ruleLine}`])).state).toBe("accepted");
   });
   it("a header or footer that repeats verbatim is still fine (it explains at least one line)", () => {
     expect(processReport(report([...CBC_LINES, "END OF REPORT"]), activeRecord()).state).toBe("accepted");
@@ -61,9 +63,13 @@ describe("1. required header and footer lines (truncation)", () => {
     expect(g.cases.find((c) => c.caseId === "LS-truncated-start")?.passed).toBe(true);
     expect(g.passed).toBe(true);
   });
-  it("a rule that classifies its end marker as optional ('ignore') fails LS-truncated-end", () => {
+  it("an end marker proposed as optional ('ignore') is required unless confirmed; confirmed, the gate still fails it", () => {
     const rule = { ...cbcRule(), lineClassifications: cbcRule().lineClassifications.map((c) => (c.kind === "footer" ? { kind: "ignore" as const, reason: "end", lineMatchExpression: c.lineMatchExpression } : c)) };
-    const g = gate(rule);
+    // Not confirmed (D60): the end marker is required, so the truncated printout is refused and the gate passes.
+    expect(gate(rule).cases.find((c) => c.caseId === "LS-truncated-end")).toMatchObject({ passed: true, observedState: "refusal" });
+    // A reviewer confirms it optional: LS-truncated-end catches that, and the rule cannot be approved.
+    const endIndex = rule.lineClassifications.findIndex((c) => c.lineMatchExpression === "END OF REPORT");
+    const g = runValidationGate({ rule, sampleLines: CBC_LINES, ranAt, optionalConfirmed: [`line:${endIndex}`] });
     expect(g.cases.find((c) => c.caseId === "LS-truncated-end")).toMatchObject({ passed: false, observedState: "accepted" });
     expect(g.passed).toBe(false);
   });

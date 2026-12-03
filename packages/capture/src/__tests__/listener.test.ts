@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { computeRuleHash, type RuleRecord } from "@spoolgeist/core";
+import { approve, approvedArtifactDigest, computeRuleHash, createDraft, declareFields, optionalCandidates, policyHash, recordValidation, runValidationGate, type FieldPolicy, type RuleRecord } from "@spoolgeist/core";
 import { createSpoolListener, formatOutcome, usableRecords, type JobOutcome } from "../listener.js";
 
 const root = new URL("../../../../", import.meta.url);
@@ -209,5 +209,65 @@ describe("RAW/9100 capture: failure isolation and limits", () => {
       expect(closed).toBe(true);
       for (const s of open) s.destroy();
     });
+  });
+});
+
+/* D59/D60 (Claude Code, 4 Dec 2026) over TCP: optionality is honoured only when a reviewer confirmed it, an absent
+   confirmed item is reported, and an approval under other grammar/role versions is not loaded. */
+describe("RAW/9100 capture: confirmed optionality and semantics versions", () => {
+  const T = "2026-12-04T00:00:00.000Z";
+  const base = rules.find((r: RuleRecord) => r.rule.layoutId === "cbc") as RuleRecord;
+  const rule = { ...base.rule, lineClassifications: base.rule.lineClassifications.map((c) => (c.kind === "extract" && c.measurementId === "plt" ? { ...c, required: false } : c)) };
+  const key = optionalCandidates(rule).find((c) => c.kind === "measurement")!.key;
+  const clean = printout("cbc-clean").toString("utf8");
+  const sample = clean.split("\n").filter((l, i, a) => i < a.length - 1 || l !== "");
+  const noPlt = Buffer.from(clean.split("\n").filter((l) => !l.startsWith("PLATELETS")).join("\n"));
+  function approvedWith(optional: string[]): RuleRecord {
+    const d = declareFields(createDraft(rule, { kind: "recorded-ai" }, T), base.fieldDeclarations ?? {}, "TCP Reviewer", T, optional);
+    const g = runValidationGate({ rule, sampleLines: sample, ranAt: T, fieldDeclarations: base.fieldDeclarations ?? {}, optionalConfirmed: optional });
+    expect(g.passed).toBe(true);
+    return approve(recordValidation(d, g, T), g, "TCP Reviewer", "s", T);
+  }
+  it("NOT confirmed: a job without the proposed-optional PLT line is refused", async () => {
+    await withListener({ records: [approvedWith([])] }, async (send) => {
+      const o = await send(noPlt);
+      expect(o.kind === "processed" && o.result.state).toBe("refusal");
+    });
+  });
+  it("CONFIRMED: the same job is accepted, and the output says PLT was absent", async () => {
+    const recs = [approvedWith([key])];
+    await withListener({ records: recs }, async (send) => {
+      const o = await send(noPlt);
+      expect(o.kind === "processed" && o.result.state).toBe("accepted");
+      expect(formatOutcome(o, recs)).toMatch(/note: .*Platelets/i);
+    });
+  });
+  it.each([
+    ["another grammar version", (p: FieldPolicy) => { p.versions.grammar = "line-template/0"; }],
+    ["another role-semantics version", (p: FieldPolicy) => { p.versions.roles = "line-roles/0"; }],
+  ])("an approval under %s (consistently rehashed) is not loaded, with the reason", async (_n, mutate) => {
+    const r = structuredClone(approvedWith([key]));
+    mutate(r.approvalRecord!.fieldPolicy!);
+    r.approvalRecord!.policyHash = policyHash(r.approvalRecord!.fieldPolicy!);
+    r.approvalRecord!.artifactDigest = approvedArtifactDigest(r.contentHash, r.approvalRecord!.policyHash);
+    expect(usableRecords([r], T)).toEqual({ usable: [], rejected: [`${r.rule.ruleId}: approval-predates-current-semantics`] });
+    await withListener({ records: [r] }, async (send) => {
+      const o = await send(printout("cbc-clean"));
+      expect(o.kind === "processed" && o.result.state).toBe("layout-mismatch");
+    });
+  });
+  it("an imported approval from before versions existed (the 59313bc shape) is not loaded", () => {
+    const r = structuredClone(approvedWith([]));
+    const p = r.approvalRecord!.fieldPolicy! as unknown as Record<string, unknown>;
+    delete p.versions;
+    delete p.optional;
+    r.approvalRecord!.policyHash = policyHash(r.approvalRecord!.fieldPolicy!);
+    delete r.approvalRecord!.artifactDigest;
+    expect(usableRecords([r], T).rejected).toEqual([`${r.rule.ruleId}: approval-predates-current-semantics`]);
+  });
+  it("optionality added to a stored approval is tampering, not a re-review case", () => {
+    const r = structuredClone(approvedWith([]));
+    r.optionalConfirmed = [key];
+    expect(usableRecords([r], T).rejected).toEqual([`${r.rule.ruleId}: storage-integrity-error`]);
   });
 });

@@ -13,7 +13,7 @@ import {
   LIMITS,
 } from "../engine.js";
 import type { ExtractionRule, ProcessingResult } from "../types.js";
-import { CBC_LINES, cbcRule, activeRecord, report, withLine } from "./fixtures.js";
+import { CBC_LINES, cbcRule, activeRecord, report, withLine, FIXTURE_DECLARATIONS } from "./fixtures.js";
 
 const HGB = 5; // index of the HGB line in CBC_LINES
 
@@ -105,7 +105,7 @@ describe("adversarial: nothing unexplained may pass", () => {
     ]);
   });
 
-  it("does not refuse a missing measurement that the rule marks optional", () => {
+  it("a measurement the rule marks optional may be missing ONLY if a named reviewer confirmed that (D60)", () => {
     const base = cbcRule();
     const rule: ExtractionRule = {
       ...base,
@@ -113,8 +113,16 @@ describe("adversarial: nothing unexplained may pass", () => {
         c.kind === "extract" && c.measurementId === "plt" ? { ...c, required: false } : c,
       ),
     };
-    const r = run(CBC_LINES.filter((_, i) => i !== 7), rule);
-    expect(r.state).toBe("accepted");
+    const pltIndex = rule.lineClassifications.findIndex((c) => c.kind === "extract" && c.measurementId === "plt");
+    const missing = report(CBC_LINES.filter((_, i) => i !== 7));
+    // Proposed optional by the rule, not confirmed: REQUIRED, so the report is refused.
+    const unconfirmed = processReport(missing, activeRecord(rule));
+    expect(unconfirmed.state).toBe("refusal");
+    expect(unconfirmed.offendingLines?.map((o) => o.reason)).toContain("missing-measurement");
+    // Confirmed: accepted, and the absence is reported as a note.
+    const confirmed = processReport(missing, activeRecord(rule, CBC_LINES, FIXTURE_DECLARATIONS, [`measurement:${pltIndex}`]));
+    expect(confirmed.state).toBe("accepted");
+    expect(confirmed.notes?.map((n) => n.kind)).toEqual(["optional-measurement-absent"]);
   });
 
   it("routes a duplicated measurement line to review, never acceptance", () => {
