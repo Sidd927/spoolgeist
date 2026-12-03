@@ -227,6 +227,7 @@ export const WARNING_EXPLANATIONS: Record<RuleChangeWarningCode, { meaning: stri
   "extract-replaced": { meaning: "A measurement entry was replaced by an ignore or header entry.", limit: "The measurement is no longer extracted, yet its lines are explained." },
   "extract-removed": { meaning: "A measurement entry was removed.", limit: "Lines it explained are now explained by other entries or not at all." },
   "plausibility-check-removed": { meaning: "A cross-value check was removed.", limit: "Inconsistent values are no longer sent to review." },
+  "structural-relaxed": { meaning: "A required header or footer entry became optional or was removed.", limit: "A report missing that line, for example one cut off before its end, may now be accepted." },
 };
 
 export function renderReview(p: ReviewPackage): string {
