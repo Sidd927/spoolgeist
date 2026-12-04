@@ -206,15 +206,21 @@ describe("10.2 malformed model output (adversarial #2 and #4)", () => {
 
   // Feature: ai-repair-loop, N1 (rows 8, 9): any malformed output yields no accepted rule and an unchanged record.
   it("property (N1): arbitrary non-rule responses can never produce gate-passed or a changed record", async () => {
+    // The starting point is built ONCE (Claude Code, 4 Dec 2026). seedStart() runs the complete validation gate
+    // (~15 ms); repeating it in each of the 100 runs was ~99% of this test's time and exceeded the 5 s timeout on
+    // the Node 22 CI runner. It is deterministic and deep-frozen, so no run can alter it for the next; a frozen
+    // object that something tried to change would throw. Each run still gets a fresh harness and gate spy.
+    const start = seedStart();
+    const snapshot = structuredClone(start.record);
     await fc.assert(
       fc.asyncProperty(fc.oneof(fc.string(), fc.string({ unit: "binary" }), fc.json(), fc.constant("")), async (text) => {
-        const start = seedStart();
         const h = makeHarness([reply(text)]);
         const out = await runRepair({ layout: "cbc", initial: start, maxAttempts: 1 }, h.deps);
         return out.finalStatus !== "gate-passed" && out.record === start.record && h.calls() === 1 && h.runGate.mock.calls.length === 0;
       }),
       { numRuns: 100 },
     );
+    expect(start.record).toEqual(snapshot); // and the record is still deep-equal to before, after all 100 runs
   });
 });
 
