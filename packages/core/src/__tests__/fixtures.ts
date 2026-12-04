@@ -2,6 +2,12 @@
  * Shared SYNTHETIC test fixtures (Claude Code). No real patient data.
  */
 import { computeRuleHash } from "../rule-hash.js";
+import { evaluateProposal } from "../engine.js";
+import { buildFieldPolicy } from "../validation-gate.js";
+import { approvedArtifactDigest, listFieldSlots, policyHash, type FieldDeclarations } from "../line-template.js";
+
+/** What a person would declare variable on the fixture CBC: the patient code, collection date and time. */
+export const FIXTURE_DECLARATIONS: FieldDeclarations = { "2:f0": { type: "code", width: 5 }, "2:f1": { type: "date" }, "2:f2": { type: "time" } };
 import type { ExtractionRule, Report, RuleRecord } from "../types.js";
 
 export const CBC_LINES: readonly string[] = [
@@ -67,11 +73,18 @@ export function cbcRule(overrides: Partial<ExtractionRule> = {}): ExtractionRule
 }
 
 /** An ACTIVE record whose content hash and approval are consistent. */
-export function activeRecord(rule: ExtractionRule = cbcRule()): RuleRecord {
+/** `optional`: AI-proposed optional items the (fixture) reviewer confirmed (D60); every other one is required. */
+export function activeRecord(rule: ExtractionRule = cbcRule(), sample: readonly string[] = CBC_LINES, declarations: FieldDeclarations = FIXTURE_DECLARATIONS, optional: readonly string[] = []): RuleRecord {
   const contentHash = computeRuleHash(rule);
+  const slots = new Set(listFieldSlots(rule, sample).map((x) => x.key));
+  const declared: FieldDeclarations = Object.fromEntries(Object.entries(declarations).filter(([k]) => slots.has(k)));
+  const fieldPolicy = buildFieldPolicy(rule, evaluateProposal({ id: "s", submittedAt: "t", content: sample.join("\n"), lines: sample, sourceLabel: "fixture" }, rule), declared, optional);
   return {
     rule,
     contentHash,
+    fieldDeclarations: declared,
+    fieldDeclarationsBy: "Test Reviewer",
+    ...(fieldPolicy.optional.length ? { optionalConfirmed: fieldPolicy.optional } : {}),
     status: "active",
     validationRunId: "run-test",
     approvalRecord: {
@@ -80,6 +93,9 @@ export function activeRecord(rule: ExtractionRule = cbcRule()): RuleRecord {
       ruleContentHash: contentHash,
       validationRunId: "run-test",
       scopeStatement: "test",
+      fieldPolicy,
+      policyHash: policyHash(fieldPolicy),
+      artifactDigest: approvedArtifactDigest(contentHash, policyHash(fieldPolicy)),
     },
     history: [],
   };

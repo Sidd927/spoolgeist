@@ -1,0 +1,28 @@
+{
+  "sessionId": "repair-9305405c992d",
+  "ruleContentHash": "1e21d880bbf1d37be481898a5f785436f166cc169d5d736549b71adf4e800bb6",
+  "startedAt": "2026-12-02T06:27:30.232Z",
+  "maxAttempts": 3,
+  "attemptsUsed": 1,
+  "liveCallCount": 1,
+  "status": "gate-passed",
+  "lastFeedbackHash": "d86d83a8369dba53d6ab9d2b11cffddb38aacd9a1cd81a2cc27e75477bc5eef9",
+  "lastFailureReason": null,
+  "attempts": [
+    {
+      "attempt": 1,
+      "recordedAt": "2026-12-02T06:27:44.315Z",
+      "proposalHash": "1997f9669744cb8b3b7eedda3d29f9106ce52030bd2af832284b2cfa20e8263c",
+      "promptHash": "3703c7dff59a63fad625d82f78361e2bf5248989ceb85913dc08933089842228",
+      "promptVersion": "repair-prompt/v1",
+      "model": "claude-sonnet-5-5",
+      "feedbackHash": "d86d83a8369dba53d6ab9d2b11cffddb38aacd9a1cd81a2cc27e75477bc5eef9",
+      "live": true,
+      "liveCallCount": 1,
+      "gateOutcome": "pass",
+      "gateRunId": "run-a0c2d5448121",
+      "failureReason": null,
+      "sessionState": "gate-passed"
+    }
+  ]
+}

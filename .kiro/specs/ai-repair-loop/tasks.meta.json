@@ -1,0 +1,341 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Implement types and functions in `packages/core/src/repair-feedback.ts`": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796186726203
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796186859006
+      }
+    ],
+    "1.2 Unit tests for the serializer": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796186874479
+      }
+    ],
+    "1.3 Property tests for the serializer": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796186874751
+      }
+    ],
+    "1. Gate feedback serializer (`repair-feedback.ts`)": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796186874780
+      }
+    ],
+    "2.1 Implement `packages/core/src/repair-prompt.ts`": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796186874809
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796187228793
+      }
+    ],
+    "2.2 Tests for the prompt builder": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796187228971
+      }
+    ],
+    "2. Repair prompt builder (`repair-prompt.ts`)": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796187229002
+      }
+    ],
+    "3.1 Define types, eligibility, and session creation": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796187229025
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796187387603
+      }
+    ],
+    "3.2 Tests for eligibility and creation": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796187388003
+      }
+    ],
+    "3. Repair session, creation side (`repair-session.ts`, part 1)": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796187388021
+      }
+    ],
+    "4.1 Implement `applyRepairEvent`": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796187388595
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796188472948
+      }
+    ],
+    "4.3 Tests: no approval path, failures never reach pass, failed draft untouched": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796187514491
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796188473006
+      }
+    ],
+    "4.2 Implement `repairSummary(session)`": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796188472980
+      }
+    ],
+    "4.4 Tests: limits, determinism, live-call accounting, stall rule": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796188473554
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189478951
+      }
+    ],
+    "4.5 Tests: attempt records and feedback freshness; repairSummary copy": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189479338
+      }
+    ],
+    "4. Repair session, transitions (`repair-session.ts`, part 2)": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189479366
+      }
+    ],
+    "5.1 Implement `summarizeRuleChange(before, after)`": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189479393
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189665577
+      }
+    ],
+    "5.2 Unit tests (N4)": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189666356
+      }
+    ],
+    "5. Rule change summary (`repair-change.ts`)": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189666377
+      }
+    ],
+    "6.1 Export the new modules from `packages/core/src/index.ts`": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189667208
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189900772
+      }
+    ],
+    "6.2 Structural test: core repair modules are pure": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189900820
+      }
+    ],
+    "6.3 Untouched-files guard (N3)": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189900868
+      }
+    ],
+    "6. Core exports and structural guards": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189900897
+      }
+    ],
+    "7. Checkpoint A: pure core complete": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189900957
+      }
+    ],
+    "8. Broken seed draft fixture (a genuine failing input)": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796189935228
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190087908
+      }
+    ],
+    "9.1 Implement the testable orchestration function": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190089475
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190505682
+      }
+    ],
+    "9.2 CLI entry, provider wiring, and atomic writes": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190505715
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190820508
+      }
+    ],
+    "9. Repair orchestrator (`scripts/repair-draft.ts`)": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190820547
+      }
+    ],
+    "10.1 Pass path, exhaustion, and stall": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796190820575
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796191310121
+      }
+    ],
+    "10.2 Provider failure and malformed output": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796191310152
+      }
+    ],
+    "10.3 Complete-gate re-execution and adversarial regressions": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796191310177
+      }
+    ],
+    "10.4 SIGINT cancellation and persistence failure": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796191310360
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796192506295
+      }
+    ],
+    "10.5 Replay equivalence and live-flag honesty": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796192506331
+      }
+    ],
+    "10. Integration tests with the mock provider": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796192506361
+      }
+    ],
+    "11. Checkpoint B: CLI verified with the mock provider": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796192830851
+      }
+    ],
+    "12. LIVE run against the broken seed (REQUIRES USER/ENV)": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796194040618
+      }
+    ],
+    "15. Final checkpoint: fresh-build verification and self-critique": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796194076190
+      },
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796194520163
+      }
+    ],
+    "13. Documentation and status updates": [
+      {
+        "executionId": "2180fec8-195e-4391-b154-6be71ac7c8d2",
+        "chatSessionId": "sess_e7e6560f-84ae-4036-a355-9730290a4d5a",
+        "timestamp": 1796194459030
+      }
+    ]
+  }
+}

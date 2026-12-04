@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Core safety regression check",
+      "trigger": "PostFileSave",
+      "matcher": "packages/core/src/.*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/runner.mjs core-safety npx vitest run packages/core"
+      },
+      "timeout": 60
+    }
+  ]
+}

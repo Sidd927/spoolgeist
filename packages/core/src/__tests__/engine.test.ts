@@ -13,7 +13,7 @@ import {
   LIMITS,
 } from "../engine.js";
 import type { ExtractionRule, ProcessingResult } from "../types.js";
-import { CBC_LINES, cbcRule, activeRecord, report, withLine } from "./fixtures.js";
+import { CBC_LINES, cbcRule, activeRecord, report, withLine, FIXTURE_DECLARATIONS } from "./fixtures.js";
 
 const HGB = 5; // index of the HGB line in CBC_LINES
 
@@ -105,7 +105,7 @@ describe("adversarial: nothing unexplained may pass", () => {
     ]);
   });
 
-  it("does not refuse a missing measurement that the rule marks optional", () => {
+  it("a measurement the rule marks optional may be missing ONLY if a named reviewer confirmed that (D60)", () => {
     const base = cbcRule();
     const rule: ExtractionRule = {
       ...base,
@@ -113,8 +113,16 @@ describe("adversarial: nothing unexplained may pass", () => {
         c.kind === "extract" && c.measurementId === "plt" ? { ...c, required: false } : c,
       ),
     };
-    const r = run(CBC_LINES.filter((_, i) => i !== 7), rule);
-    expect(r.state).toBe("accepted");
+    const pltIndex = rule.lineClassifications.findIndex((c) => c.kind === "extract" && c.measurementId === "plt");
+    const missing = report(CBC_LINES.filter((_, i) => i !== 7));
+    // Proposed optional by the rule, not confirmed: REQUIRED, so the report is refused.
+    const unconfirmed = processReport(missing, activeRecord(rule));
+    expect(unconfirmed.state).toBe("refusal");
+    expect(unconfirmed.offendingLines?.map((o) => o.reason)).toContain("missing-measurement");
+    // Confirmed: accepted, and the absence is reported as a note.
+    const confirmed = processReport(missing, activeRecord(rule, CBC_LINES, FIXTURE_DECLARATIONS, [`measurement:${pltIndex}`]));
+    expect(confirmed.state).toBe("accepted");
+    expect(confirmed.notes?.map((n) => n.kind)).toEqual(["optional-measurement-absent"]);
   });
 
   it("routes a duplicated measurement line to review, never acceptance", () => {
@@ -149,6 +157,42 @@ describe("adversarial: nothing unexplained may pass", () => {
     const r = run(longLine);
     expect(r.state).toBe("refusal");
     expect(r.extractedValues).toEqual([]);
+  });
+});
+
+describe("template lines may repeat only verbatim (G1)", () => {
+  it("routes a second, different patient-ID line to review, never acceptance", () => {
+    const lines = [...CBC_LINES];
+    lines.splice(3, 0, "PATIENT ID: SYN-99999       COLLECTED: 2026-11-02 08:14");
+    const r = run(lines);
+    expect(r.state).toBe("review");
+    expect(r.suspiciousContent?.[0]).toMatchObject({ lineNumber: 3, suspicionKind: "template-variation" });
+  });
+
+  it("accepts a template line repeated verbatim (separators appear twice in the clean printout)", () => {
+    expect(CBC_LINES.filter((l) => /^-{20,}$/.test(l)).length).toBe(2);
+    expect(run(CBC_LINES).state).toBe("accepted");
+    expect(run([...CBC_LINES.slice(0, 4), CBC_LINES[3]!, ...CBC_LINES.slice(4)]).state).toBe("accepted");
+  });
+
+  it("refusal still takes precedence over a template variation", () => {
+    const lines = [...CBC_LINES];
+    lines.splice(3, 0, "PATIENT ID: SYN-99999       COLLECTED: 2026-11-02 08:14");
+    lines[6] = lines[6] + " HIV REACTIVE";
+    expect(run(lines).state).toBe("refusal");
+  });
+
+  it("property: inserting any digit-varied copy of a variable template line never yields acceptance", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 99999 }), (n) => {
+        const id = String(n).padStart(5, "0");
+        if (id === "00417") return;
+        const lines = [...CBC_LINES];
+        lines.splice(3, 0, `PATIENT ID: SYN-${id}       COLLECTED: 2026-11-02 08:14`);
+        expect(run(lines).state).not.toBe("accepted");
+      }),
+      { numRuns: 200 },
+    );
   });
 });
 

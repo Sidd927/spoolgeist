@@ -19,3 +19,7 @@ runtime/
 .env
 .env.*
 !.env.example
+# captured print jobs (local capture listener)
+spool/
+# Kiro hook runtime state (regenerable)
+.kiro/hooks/state/

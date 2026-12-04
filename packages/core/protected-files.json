@@ -1,0 +1,147 @@
+{
+  "format": 1,
+  "algorithm": "sha256 over file content, CRLF normalised to LF",
+  "note": "Pinned by scripts/pin-protected-files.mjs. A change to any listed file fails packages/core/src/__tests__/repair-untouched.test.ts. Re-pin only for a deliberate change, in the same commit, with a decision recorded in docs/DECISIONS.md and an entry in `history`.",
+  "history": [
+    {
+      "decision": "D25",
+      "file": "packages/core/src/validation-gate.ts",
+      "sha256AtFeatureBase_e82ab03": "5db23337cb1eb47ccb4ca4880e5a6bdba53720cf0652f874995a1a83905b1452",
+      "change": "Added the LS-<id>-unit-unpinned gate case for extracts without expectedUnit. Rules with expectedUnit receive exactly the same cases as before.",
+      "date": "2026-12-02"
+    },
+    {
+      "decision": "D45",
+      "file": "packages/core/src/engine.ts",
+      "sha256Before": "712c4c0f94c22d4c69ab45d0588949e9c4a09724a2b7d6d360a4050da440e242",
+      "change": "Header and footer classifications must each explain at least one line; otherwise the report is refused with reason missing-structural-line (truncation).",
+      "date": "2026-12-03",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D45",
+      "file": "packages/core/src/types.ts",
+      "sha256Before": "c9e66a78104abf21a2f98e5f66fc9acce0296a270827f38d4cf2528050e72744",
+      "change": "Added OffendingReason \"missing-structural-line\" and documented header/footer (required) vs ignore (optional) semantics.",
+      "date": "2026-12-03",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D46",
+      "file": "packages/core/src/validation-gate.ts",
+      "sha256Before": "64cda549f380bb0786a66c1daab12e08338dc8e33d520c0b37d74b1f6a03943e",
+      "change": "Mutation cases require the altered line itself to be unexplained; removed-measurement cases must name the measurement; new cases BL-02b, LS-truncated-end, LS-truncated-start.",
+      "date": "2026-12-03",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D47",
+      "file": "packages/core/src/rule-lifecycle.ts",
+      "sha256Before": "7816165507968a93648aa7850f8dde46f6ae4c5fd805ad2e9194f639b28190b4",
+      "change": "recordValidation and canApprove reject internally inconsistent validation evidence (no cases, passed flag contradicting cases, no LS-00).",
+      "date": "2026-12-03",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D52-D55",
+      "file": "packages/core/src/line-template.ts",
+      "sha256Before": "(new file)",
+      "change": "New protected file: the line-template grammar (generated RE2 only), slots, narrow field declarations, field-policy hash, line roles.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D52-D55",
+      "file": "packages/core/src/engine.ts",
+      "sha256Before": "7e85b756222884fa98f622921d8b2be01dceecc4c404af5e430ad585e9314711",
+      "change": "Executes only generated line templates for active rules; required roles; slot values checked against the hash-bound field policy; notes for absent optional lines.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D53-D55",
+      "file": "packages/core/src/types.ts",
+      "sha256Before": "eaeab56735c5ef478bc666d0cf89d21794a6313ca8b0154934462853977a24ca",
+      "change": "role on header/footer/ignore; fieldDeclarations/fieldDeclarationsBy on records; fieldPolicy/policyHash on validation and approval; fields on line entries; notes on results.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D54,D56",
+      "file": "packages/core/src/validation-gate.ts",
+      "sha256Before": "ff939ab1efd32d8897db695a94cee98a006615d88ca9b8110e6bb0808d7c7a89",
+      "change": "LS-template and LS-unexercised cases (complete gate still always runs); field policy built from the sample plus declarations; policy hash in the run id.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D54,D57",
+      "file": "packages/core/src/rule-lifecycle.ts",
+      "sha256Before": "acbc56b1d61b38e848b5ce7f6668f40e367dfc4ded70e9842839553e341c5978",
+      "change": "declareFields (named declarer, back to draft); declarer must approve; policy evidence checks; modify clears declarations; verifyIntegrity: integrity first, then migration invalidation.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D53",
+      "file": "packages/core/src/rule-proposal.ts",
+      "sha256Before": "cea5646873b1bd75b4a722e1833abc766a7c64258bedd6378659e1cb842f0cc5",
+      "change": "Accepts an optional role on header/footer/ignore classifications.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D59,D60",
+      "file": "packages/core/src/engine.ts",
+      "sha256Before": "bb8f41f155094358adf9870256b557525fdcdf30b5eaf82a2141a6ae855046de",
+      "change": "Processing refuses an approval whose grammar/role versions differ from the engine's, whose approved-artifact digest does not match, or whose optional confirmations differ from the record's; an AI-proposed optional line or measurement is required unless a reviewer confirmed it; a confirmed absent item is reported as a note. IntegrityError takes a full-text detail. A missing unconfirmed optional line, and a note for a confirmed one, name the line by its role and printed text.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D59,D60",
+      "file": "packages/core/src/line-template.ts",
+      "sha256Before": "8675a6d178333ceadb8c525b5e77eddbf02a8d82efb9f4574ab6a26ef73fb9e1",
+      "change": "Grammar and role-semantics version constants; field policy carries versions and confirmed optional items; approvedArtifactDigest over rule hash and policy hash; versionProblem; optionalCandidates lists the AI-proposed optional items. templateLiteralText renders a slot-free template as printed text for people.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D59,D60",
+      "file": "packages/core/src/rule-lifecycle.ts",
+      "sha256Before": "eb1c3a2594650f5d9d3126de9ecfedb8d35b00e061cf0ffd2f5972ee71635095",
+      "change": "declareFields records optional-item confirmations under the named declarer; evidence with other versions or confirmations is refused; approve records the artifact digest; modify clears confirmations; verifyIntegrity adds approval-predates-current-semantics and checks confirmations and the digest.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D59,D60",
+      "file": "packages/core/src/types.ts",
+      "sha256Before": "5490fbb924d9dad00a0d07ab24b9ba557570bfacc5293cbb07b69363be6041fe",
+      "change": "ApprovalRecord.artifactDigest; RuleRecord.optionalConfirmed; optional-line-absent and optional-measurement-absent notes.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    },
+    {
+      "decision": "D59,D60",
+      "file": "packages/core/src/validation-gate.ts",
+      "sha256Before": "9a353c26e3101e85a7ac274497303c1ec06fd9ba5bb20105574256512901bb38",
+      "change": "GateInput.optionalConfirmed; the field policy records the grammar/role versions and the confirmed optional items; a confirmation for an item the rule does not propose fails LS-template; the removed-measurement case is skipped only for a confirmed optional measurement.",
+      "date": "2026-12-04",
+      "by": "Claude Code"
+    }
+  ],
+  "files": {
+    "packages/core/src/decimal.ts": "ff2297ab63915f4a71729dc5a8bc11aee5ff974c6e3b1689dd2ef6b30833759f",
+    "packages/core/src/engine.ts": "c0668a1753cd1771baf3a3c00063fbf29f6dbe30c094c05e99eb94436b46e2b9",
+    "packages/core/src/expression-runner.ts": "2bdaa95ad8d25f2669f368f5c201f61f3b2307368edecb4190a7935188b13f69",
+    "packages/core/src/ingest.ts": "7da670cffc017ea42ab6da327e17996fee87cc4fae8b6a357fa8addb5e153229",
+    "packages/core/src/line-template.ts": "44ce98b72cf377a2e7125c98322ee2a3c12ecefe3aa461464670c2e8c4934999",
+    "packages/core/src/onboarding-prompt.ts": "ddb9e0363a377ebcad3e8272093e94772207026e651af64ac2cfa9ff0b0bd4ef",
+    "packages/core/src/rule-hash.ts": "88f9bbc05ecb248f602743c675de121e48473ae56453db26894293b8f809e2a8",
+    "packages/core/src/rule-lifecycle.ts": "b7a19453030ffc005a39f40492f42f47d50a6e70b4a51cc331f07ddfe334a342",
+    "packages/core/src/rule-proposal.ts": "75b26693cb29af426ded82d5322f5876cf67517b7fcbab186bfd55d5dbeffd44",
+    "packages/core/src/types.ts": "f64e6a4e910a5ff1d632ad2ff7466e33bfab63f4ba00c607c69b97be0922cc60",
+    "packages/core/src/validation-gate.ts": "9241c6f862c41d0fdbee75740b1ebb98c093fb2498a0e22a50bad587b541e0d7"
+  }
+}

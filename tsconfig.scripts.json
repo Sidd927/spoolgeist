@@ -1,0 +1,20 @@
+{
+  "//": "Strict typecheck of the Node scripts. Resolves @spoolgeist/core through packages/core/dist, so core must be built first (the root `typecheck` script does that). Test files are deliberately NOT included.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["scripts/repair-draft.ts", "scripts/review-repair.ts", "scripts/record-drafts.ts", "scripts/gate-recording.ts"]
+}

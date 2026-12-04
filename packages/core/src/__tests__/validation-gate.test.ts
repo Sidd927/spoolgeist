@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { runValidationGate, LIMITATIONS_DISCLAIMER, outOfRangeLike } from "../validation-gate.js";
 import { computeRuleHash } from "../rule-hash.js";
 import type { ExtractionRule, LineClassification } from "../types.js";
-import { CBC_LINES, cbcRule } from "./fixtures.js";
+import { CBC_LINES, cbcRule, FIXTURE_DECLARATIONS } from "./fixtures.js";
 
 const BMP = ["BASIC METABOLIC PANEL  *** SYNTHETIC ***", "NA   140  mmol/L", "END OF REPORT"];
 const ranAt = "2026-11-28T12:00:00.000Z";
@@ -29,6 +29,19 @@ describe("validation gate", () => {
       expect(ids).toContain(id);
     }
     expect(r.cases.length).toBeGreaterThan(25);
+  });
+
+  it("attacks variable template lines with a different-text repeat (G1): a person decides, or it is refused", () => {
+    // With the patient code, date and time DECLARED variable (D54), the varied repeat is still a valid line, so the
+    // printout is ambiguous and goes to review, as before D54.
+    const declared = runValidationGate({ rule: cbcRule(), sampleLines: CBC_LINES, otherLayoutSamples: [{ layoutId: "bmp", lines: BMP }], ranAt, fieldDeclarations: FIXTURE_DECLARATIONS });
+    const v1 = declared.cases.filter((c) => c.caseId.endsWith("-varied-repeat"));
+    expect(v1.map((c) => c.caseId)).toEqual(["LS-line3-varied-repeat"]);
+    expect(v1[0]).toMatchObject({ expectedState: "review", observedState: "review", passed: true });
+    // With nothing declared, every slot is fixed to the sample: the varied copy is not even explained, so the
+    // printout is refused, which the case counts as equally safe.
+    const v2 = gate(cbcRule()).cases.filter((c) => c.caseId.endsWith("-varied-repeat"));
+    expect(v2[0]).toMatchObject({ expectedState: "review", observedState: "refusal", passed: true });
   });
 
   it("is deterministic for the same input", () => {

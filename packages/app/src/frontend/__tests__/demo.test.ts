@@ -7,7 +7,7 @@ import { computeRuleHash, parseRuleProposal } from "@spoolgeist/core";
 import { DEMO_REPORTS, LIPID_ONBOARD, LIPID_REPEAT } from "../demo/samples.js";
 import { RECORDINGS } from "../demo/recordings.js";
 import {
-  approveRecord, draftFromRecording, loadState, makeReport, modifyRecord, process, revokeRecord, runGate, seedState, splitLines,
+  approveRecord, declareRecordFields, draftFromRecording, loadState, makeReport, modifyRecord, process, revokeRecord, runGate, seedState, SEED_DECLARATIONS, splitLines,
 } from "../state.js";
 
 const NOW = "2026-11-28T12:00:00.000Z";
@@ -51,7 +51,11 @@ describe("golden path: unknown layout → recorded AI draft → gate → approva
     expect(d.draft!.status).toBe("draft");
     expect(process(s, makeReport(LIPID_ONBOARD, "l1", NOW, "demo")).state).toBe("layout-mismatch"); // draft cannot process
 
-    const g = runGate(s, d.draft!, LIPID_ONBOARD, NOW);
+    // D54: a named person declares what varies (the account code, date and time); everything else stays fixed.
+    expect(() => declareRecordFields(s, d.draft!, SEED_DECLARATIONS.lipid, "", NOW)).toThrow(/name/);
+    const dec = declareRecordFields(s, d.draft!, SEED_DECLARATIONS.lipid, "A. Reviewer", NOW);
+    s = dec.state;
+    const g = runGate(s, dec.record, LIPID_ONBOARD, NOW);
     s = g.state;
     expect(g.result.passed).toBe(true);
     expect(g.record.status).toBe("validated");

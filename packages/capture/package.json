@@ -1,0 +1,15 @@
+{
+  "name": "@spoolgeist/capture",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "RAW/AppSocket (port 9100) print-job listener that checks every job with approved Spoolgeist rules. No AI.",
+  "bin": { "spoolgeist-capture": "./dist/cli.js" },
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@spoolgeist/core": "*"
+  }
+}

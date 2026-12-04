@@ -27,14 +27,39 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The README and docs quote the full generated evaluation. Regenerate it and fail if the committed report differs.
+      - run: EVAL_FULL=1 npx vitest run packages/app/src/frontend/__tests__/evaluation.test.ts
+      - run: git diff --exit-code docs/EVALUATION.md
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
           path: packages/app/dist/client
 
+  # Two audits. `audit-runtime` covers what ships to production (no dev dependencies) and BLOCKS deploy (D42).
+  # `audit` covers everything including build and test tooling; it turns red and is visible, but does not block deploy.
+  audit-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
   deploy:
     if: github.event_name != 'pull_request'
-    needs: build
+    needs: [build, audit-runtime]
     runs-on: ubuntu-latest
     permissions:
       pages: write

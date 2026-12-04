@@ -12,12 +12,9 @@
   "dependencies": {
     "@fontsource/atkinson-hyperlegible-next": "^5.3.0",
     "@fontsource/ibm-plex-mono": "^5.3.0",
-    "@hono/node-server": "^2.1.11",
     "@spoolgeist/core": "*",
-    "hono": "^4.13.23",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "zod": "^4.6.7"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
