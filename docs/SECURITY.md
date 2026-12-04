@@ -53,6 +53,7 @@ Every finding was demonstrated by a failing probe before it was fixed. Each fix 
 | **Duplicate approval revoked the new rule.** Approving the same reviewed draft twice left the layout with no rule and wrote a misleading audit entry. Fails closed. | Medium (correctness of the audit trail) | Fixed (D47) | `stale-review.test.ts` |
 | **Listener availability.** One failing job could stop the listener. A trickling sender held a connection open indefinitely. Connections were unbounded. An invalid stored pattern was accepted at load. | Medium (local, 127.0.0.1 by default) | Fixed (D48) | `listener.test.ts` |
 | **Hook check name could escape the state directory** (`runner.mjs ../x`). | Low (local developer tool) | Fixed (D50) | `hook-runner.test.ts` |
+| **Hook runner left `RUNNING` on an early SIGTERM** (found by the Node 22 CI run, 4 Dec). Signal handlers were installed only after the check was spawned. Never reported as passed, but the record was not truthful. | Low (local developer tool) | Fixed (D62): handlers first; a check ended by a signal and an unreadable status are reported, never counted as passed | `hook-runner.test.ts` |
 | Unused runtime dependencies (`hono`, `@hono/node-server`, `zod`) widened the audited runtime surface | Low | Removed | `package.json` |
 
 **Checked, no defect found:**

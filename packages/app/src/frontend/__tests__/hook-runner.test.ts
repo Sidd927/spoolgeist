@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -356,6 +356,34 @@ describe("runner: termination at any moment is recorded, never mistaken for a pa
     expect(rep).toContain("still running: core");
     expect(rep).not.toMatch(/check\(s\) passed/);
   }, 15000);
+
+  // Linux only: /proc shows when the runner's event loop watches fd 0, i.e. it is inside its bounded stdin read, after
+  // its handlers are installed and before RUNNING is written or the check is started. CI runs on Linux.
+  it.runIf(process.platform === "linux")("a signal during the stdin read (before the check starts) is INTERRUPTED, and the check never runs (5 runs)", async () => {
+    const readingStdin = (pid: number) => {
+      try {
+        for (const fd of readdirSync(`/proc/${pid}/fd`)) {
+          if (readlinkSync(`/proc/${pid}/fd/${fd}`) === "anon_inode:[eventpoll]" && /^tfd:\s+0\s/m.test(readFileSync(`/proc/${pid}/fdinfo/${fd}`, "utf8"))) return true;
+        }
+      } catch { /* not started yet, or gone */ }
+      return false;
+    };
+    for (let i = 0; i < 5; i++) {
+      const st = mkdtempSync(join(tmpdir(), "hook-"));
+      const marker = join(st, "check-ran");
+      const p = spawn(process.execPath, [RUNNER, "early", "node", "-e", `require("fs").writeFileSync(${JSON.stringify(marker)}, "1")`], { cwd: ROOT, stdio: ["pipe", "ignore", "ignore"], env: { ...process.env, SPOOLGEIST_HOOK_STATE_DIR: st } });
+      const exit = new Promise<number | null>((r) => p.on("close", (code) => r(code)));
+      const t0 = Date.now();
+      while (!readingStdin(p.pid!) && Date.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 2));
+      expect(readingStdin(p.pid!)).toBe(true);
+      p.kill("SIGTERM"); // stdin is still open: the runner is waiting in its stdin read
+      expect(await exit).toBe(143);
+      p.stdin!.destroy();
+      expect(status(st, "early")).toMatchObject({ passed: false, summary: "INTERRUPTED", signal: "SIGTERM", via: "unknown" });
+      expect(status(st, "early").tail).toContain("before the check started");
+      expect(existsSync(marker)).toBe(false);
+    }
+  }, 30000);
 
   it("an interrupted write: a leftover temporary file is not a status, and an unreadable status is reported, never counted as passed", () => {
     const st = mkdtempSync(join(tmpdir(), "hook-"));

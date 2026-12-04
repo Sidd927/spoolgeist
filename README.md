@@ -14,7 +14,7 @@ Old hospital systems can often only *print* their results. Spoolgeist reads thos
 
 ## Measured, not just claimed
 On the three synthetic layouts, with their real AI-drafted and approved rules, the evaluation ran **29,944 generated attacks** (text slipped onto lines, foreign lines, removed results, garbled values, swapped units, duplicate values, a second patient-ID line, implausible values, look-alike characters, printouts cut off after their results):
-- **Accepted by Spoolgeist: 0.**
+- **Accepted by Spoolgeist: 0.** The rest were refused (23,674) or sent to a person for review (6,270: duplicate results, a second identity line, implausible values).
 - **"Succeeded" when the same patterns were applied as a search, the way most extractors apply them: 20,134 (67.2%).**
 - **Legitimate variants accepted: 9,000 of 9,000** (other values, patients and dates; CRLF and padded transport).
 

@@ -45,7 +45,7 @@ Reset anytime with Layouts, then "Reset demo".
 ```bash
 git clone https://github.com/Sidd927/spoolgeist && cd spoolgeist
 npm ci
-npm run typecheck && npm test        # 1,293 pass, 2 skipped (the report writer and a count printer; both run with EVAL_FULL=1)
+npm run typecheck && npm test        # on Linux (as in CI): 1,301 pass, 2 skipped (the report writer and a count printer; both run with EVAL_FULL=1). On macOS a Linux-only hook-runner test is also skipped: 1,300 pass, 3 skipped
 ```
 
 ### The printer port (TCP 9100)
@@ -78,7 +78,7 @@ You type your full name, then each declared slot's key to confirm it, then the k
 ```bash
 EVAL_FULL=1 npx vitest run packages/app/src/frontend/__tests__/evaluation.test.ts   # regenerates docs/EVALUATION.md
 ```
-Reproducible: 29,944 generated unsafe variants on three layouts, 0 accepted; 9,000 of 9,000 generated benign variants accepted. The same patterns used as a search would have "succeeded" on 67.2% of the unsafe variants. The live-repaired CBC rule, run through the same generator (a different rule, not tuned on this corpus): 9,974 unsafe, 0 accepted; 3,000 of 3,000 benign accepted (`EVAL_FULL=1 npx vitest run packages/app/src/frontend/__tests__/repair-live-heldout.test.ts --silent=false` prints these counts).
+Reproducible: 29,944 generated unsafe variants on three layouts, 0 accepted (23,674 refused, 6,270 sent to review); 9,000 of 9,000 generated benign variants accepted. The same patterns used as a search would have "succeeded" on 67.2% of the unsafe variants. The live-repaired CBC rule, run through the same generator (a different rule, not tuned on this corpus): 9,974 unsafe, 0 accepted; 3,000 of 3,000 benign accepted (`EVAL_FULL=1 npx vitest run packages/app/src/frontend/__tests__/repair-live-heldout.test.ts --silent=false` prints these counts).
 
 Read the report's "How to read this" and "History" sections too:
 - Most unsafe classes mirror mutations the gate itself tries.

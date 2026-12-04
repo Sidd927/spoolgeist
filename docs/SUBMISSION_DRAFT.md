@@ -62,10 +62,10 @@ We wanted to resurrect the printer port without inheriting that failure: a syste
 **Try it in 3 minutes** (or read [docs/JUDGE_GUIDE.md](docs/JUDGE_GUIDE.md), which also covers the local repair, review and print-port demos with no credentials):
 - The live overview applies the *same approved rule* two ways to a tampered printout you can edit. A search-based extractor "reports success: 4 values". Spoolgeist refuses line 9.
 - Below that, press **Loosen one pattern** and watch the real gate catch the weakened rule.
-- Then take the guided demo: refusal, provenance, an unknown layout, teaching it (recorded AI draft, then the gate, then your approval), and the next patient read with zero AI.
+- Then take the guided demo: refusal, provenance, an unknown layout, teaching it (recorded AI draft, your declarations of what may vary and of any AI-proposed optional item, then the gate, then your approval under the same name), and the next patient read with zero AI.
 
 **Measured, not just claimed:**
-- **29,944** generated attacks on three layouts, using their real AI-drafted rules: **0 accepted**.
+- **29,944** generated attacks on three layouts, using their real AI-drafted rules: **0 accepted** (23,674 refused, 6,270 sent to a person for review).
 - The same patterns applied as a search "succeeded" on **67.2%**.
 - **9,000 of 9,000** legitimate variants were accepted.
 - The evaluation found a real defect: printouts cut off after their results were **accepted, 3,000 of 3,000**, until the 3 Dec fix (header and footer lines are now required). It also had a flaw of its own: until 4 Dec, its "legitimate" class included printouts dated 4257-21-75. The report keeps both histories.
@@ -79,7 +79,7 @@ It is reproducible in about 10 seconds, and CI enforces the zero (`docs/EVALUATI
 - A pure engine package (`re2js`, exact decimal comparison, a pure-TS SHA-256 so hashes match in Node and the browser).
 - React 19 + Vite as a static app on GitHub Pages; the engine runs in the visitor's browser.
 - A Node `net` print listener.
-- vitest + fast-check: **1,293 tests pass, 2 skipped** (the skips run only with `EVAL_FULL=1`: the full evaluation report writer and a count printer). They include property-based, adversarial, real-TCP integration, copy-honesty and hook-contract tests.
+- vitest + fast-check: **1,301 tests pass, 2 skipped** on Linux, as in CI (the skips run only with `EVAL_FULL=1`: the full evaluation report writer and a count printer). They include property-based, adversarial, real-TCP integration, copy-honesty and hook-contract tests.
 
 ### How Kiro was used
 *Written to be exactly true. Kiro built the foundation. When the monthly credits ran out on 28 Nov, development continued in Claude Code against Kiro's spec. `PRIOR_WORK.md` records who did what, commit by commit.*
@@ -112,7 +112,7 @@ It is reproducible in about 10 seconds, and CI enforces the zero (`docs/EVALUATI
 - **An honest comparison.** It would have been easy to compare against a straw man. The comparison extractor uses the *same approved patterns* and differs in exactly one decision, searching versus matching the whole line. A test pins that it reports success exactly where the engine refuses.
 
 ## Accomplishments we're proud of
-- Zero accepted out of 26,954 generated attacks, with the comparison and the limits published next to the number.
+- Zero accepted out of 29,944 generated attacks, with the comparison and the limits published next to the number.
 - A real port-9100 listener: you can print to it.
 - Every safety claim on screen is backed by a test, including tests that fail if the UI ever claims a live AI path that doesn't exist.
 
