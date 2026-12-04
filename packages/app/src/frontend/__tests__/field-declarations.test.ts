@@ -105,6 +105,10 @@ describe("D58: the benign generator only produces legitimate printouts", () => {
       const rec = s.records.find((r) => r.rule.layoutId === id)!;
       const sample = LAYOUT_SAMPLES[id].lines;
       const a = anatomy(rec.rule, sample, run(s, sample), rec.fieldDeclarations ?? {});
+      // The sample's own slot values, computed ONCE per layout (Claude Code, 4 Dec 2026). They depend only on the rule
+      // and the fixed sample; recomputing them for every value of every variant (4,800 calls) was ~75% of this test's
+      // time and pushed it past 5 s on the Node 22 CI runner. Every variant and every assertion is unchanged.
+      const sampleValues = new Map(listFieldSlots(rec.rule, sample).map((x) => [x.key, x.sampleValues]));
       const r = rng(11);
       for (let i = 0; i < 200; i++) {
         const v = variant("identity", sample, a, r) as string[];
@@ -112,7 +116,7 @@ describe("D58: the benign generator only produces legitimate printouts", () => {
         for (const slot of listFieldSlots(rec.rule, v)) {
           const decl = rec.fieldDeclarations?.[slot.key];
           for (const val of slot.sampleValues) {
-            if (!decl) expect(listFieldSlots(rec.rule, sample).find((x) => x.key === slot.key)!.sampleValues).toContain(val);
+            if (!decl) expect(sampleValues.get(slot.key)).toContain(val);
             else if (decl.type === "date") expect(validDate(val)).toBe(true);
             else if (decl.type === "time") expect(validTime(val)).toBe(true);
           }
