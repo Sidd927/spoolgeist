@@ -3,10 +3,12 @@ import { groupCases } from "../gate-groups.js";
 import { IconCheck, IconCross } from "./icons.js";
 import { RESULT, fmtDate, shortHash } from "./status.js";
 import { MutationMatrix } from "./MutationMatrix.js";
+import { plainCaseLabel } from "../gate-groups.js";
 import { useReplay } from "../replay.js";
 
 /** Gate evidence grouped by kind of attack; failing groups open by default. */
-export function GateReport({ result, compact, sample }: { result: ValidationResult; compact?: boolean; sample?: readonly string[] | undefined }) {
+export function GateReport({ result, compact, sample, headingLevel = 3 }: { result: ValidationResult; compact?: boolean; sample?: readonly string[] | undefined; headingLevel?: 2 | 3 }) {
+  const H = headingLevel === 2 ? "h2" : "h3";
   const passed = result.cases.filter((c) => c.passed).length;
   const groups = groupCases(result);
   const { shown, replaying } = useReplay(result.cases.length, "gate-" + result.runId, { msPerStep: 28 });
@@ -25,7 +27,7 @@ export function GateReport({ result, compact, sample }: { result: ValidationResu
           </div>
         )}
       </div>
-      {sample && <h3 className="panel-pad" style={{ fontSize: "var(--t-sm)", paddingBottom: 0 }}>Cases by kind of attack</h3>}
+      {sample && <H className="panel-pad" style={{ fontSize: "var(--t-sm)", paddingBottom: 0 }}>Cases by kind of attack</H>}
       <ul className="attack-groups">
         {groups.map((g) => {
           const ok = g.passed === g.cases.length;
@@ -44,7 +46,7 @@ export function GateReport({ result, compact, sample }: { result: ValidationResu
                       {g.cases.map((c) => (
                         <tr key={c.caseId}>
                           <td>
-                            <span style={{ color: c.passed ? undefined : "var(--bad)", fontWeight: c.passed ? 400 : 600 }}>{c.passed ? "" : "Failed: "}{c.caseLabel}</span>
+                            <span style={{ color: c.passed ? undefined : "var(--bad)", fontWeight: c.passed ? 400 : 600 }}>{c.passed ? "" : "Failed: "}{plainCaseLabel(c)}</span>
                             {c.failureDetail && <div className="muted">{c.failureDetail}</div>}
                             <details className="disclose"><summary>Printout used ({c.caseId})</summary><pre className="code">{c.reportContent}</pre></details>
                           </td>
@@ -61,7 +63,7 @@ export function GateReport({ result, compact, sample }: { result: ValidationResu
         })}
       </ul>
       <div className="panel-pad" style={{ borderTop: "1px solid var(--line)" }}>
-        <h3 style={{ fontSize: "var(--t-sm)", marginBottom: 4 }}>What this gate does not prove</h3>
+        <H style={{ fontSize: "var(--t-sm)", marginBottom: 4 }}>What this gate does not prove</H>
         <p className="small">{result.limitations}</p>
       </div>
     </div>

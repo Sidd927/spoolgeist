@@ -41,3 +41,16 @@ export function groupCases(result: ValidationResult): GateGroup[] {
   if (rest.length) out.push({ id: "other", title: "Other cases", expectation: "As stated per case.", cases: rest, passed: rest.filter((c) => c.passed).length });
   return out;
 }
+
+/**
+ * A reader-facing label for a gate case. The two structural checks carry engine wording
+ * ("literal anchor, typed fields, no alternation"); everything else is already plain.
+ * Presentation only: the gate's own caseLabel, its verdict and its failure detail are unchanged.
+ */
+const PLAIN: Record<string, string> = {
+  "LS-template": "Every pattern is fixed text plus typed fields, with no alternatives or wildcards, so the gate can test everything it accepts",
+  "LS-unexercised": "Every pattern matches at least one line of the sample, so the gate can test each one",
+};
+export function plainCaseLabel(c: Pick<ValidationCase, "caseId" | "caseLabel">): string {
+  return PLAIN[c.caseId] ?? c.caseLabel;
+}

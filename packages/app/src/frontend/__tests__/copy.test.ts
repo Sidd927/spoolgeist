@@ -9,6 +9,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Ctx, type AppCtx } from "../context.js";
 import { HowItWorks } from "../views/HowItWorks.js";
 import { Overview } from "../views/Overview.js";
+import { DemoStrip } from "../components/DemoStrip.js";
+import { readFileSync } from "node:fs";
 import { Teach } from "../views/Teach.js";
 import { SAMPLE_JOBS, type Job } from "../jobs.js";
 import { seedState } from "../state.js";
@@ -55,8 +57,16 @@ describe("overview: claims match what actually runs", () => {
     expect(html).not.toMatch(/local server|your own api key|own key/i);
   });
 
-  it("states the synthetic, not-a-medical-device status above the fold", () => {
-    expect(html).toMatch(/Synthetic data only\. Not a medical device\./);
+  it("states the synthetic, not-a-medical-device status above the fold on every screen", () => {
+    // The disclosure lives in one strip that App renders above <main> on every route (the footer is hidden in the workspace).
+    const strip = renderToStaticMarkup(createElement(DemoStrip));
+    expect(strip).toMatch(/Synthetic printouts only\./);
+    expect(strip).toMatch(/Not a medical device\./);
+    expect(strip).toMatch(/replayed with no live AI calls/);
+    const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
+    expect(app).toMatch(/<DemoStrip \/>\s*\n\s*<main/);
+    // The overview's measured figures keep their own scope statement.
+    expect(html).toMatch(/Not evidence about real printouts\./);
   });
 
   it("renders the tampered comparison by default: the search succeeds, Spoolgeist refuses", () => {

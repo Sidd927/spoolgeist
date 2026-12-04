@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type { ValidationCase, ValidationResult } from "@spoolgeist/core";
-import { groupCases } from "../gate-groups.js";
+import { groupCases, plainCaseLabel } from "../gate-groups.js";
 import { RESULT } from "./status.js";
 
 /** The first line where a gate case's printout differs from the sample, so a reader sees the actual attack. */
@@ -74,7 +74,7 @@ export function MutationMatrix({ result, sample, shown }: { result: ValidationRe
                   <button key={c.caseId} ref={(el) => { refs.current[c.caseId] = el; }} role="gridcell"
                     className={`cell is-${state}${active === c.caseId ? " is-active" : ""}`}
                     tabIndex={active === c.caseId ? 0 : -1}
-                    aria-label={`${c.caseLabel}: ${visible ? (c.passed ? "handled as required" : "NOT handled as required") : "not shown yet"}`}
+                    aria-label={`${plainCaseLabel(c)}: ${visible ? (c.passed ? "handled as required" : "NOT handled as required") : "not shown yet"}`}
                     onClick={() => { setActive(c.caseId); setPreview(null); }} onMouseEnter={() => setPreview(c.caseId)}
                     onKeyDown={(e) => {
                       if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(1); }
@@ -93,11 +93,11 @@ export function MutationMatrix({ result, sample, shown }: { result: ValidationRe
       )}
       {activeCase && done && (
         <div className={`matrix-detail${activeCase.passed ? "" : " is-fail"}`} aria-live={preview ? "off" : "polite"}>
-          <p className="md-label">{activeCase.caseLabel}</p>
+          <p className="md-label">{plainCaseLabel(activeCase)}</p>
           {isStructural(activeCase) ? (
             <>
               <p className="md-line muted">Checked on the rule itself, before any printout is read.</p>
-              {!activeCase.passed && activeCase.failureDetail && <p className="md-line"><code>{activeCase.failureDetail}</code></p>}
+              {!activeCase.passed && activeCase.failureDetail && <p className="md-line"><span className="md-ln">engine detail</span><code>{activeCase.failureDetail}</code></p>}
               <p className="md-out">{activeCase.passed ? "Passed." : "Failed, so the gate rejects this rule."}</p>
             </>
           ) : (

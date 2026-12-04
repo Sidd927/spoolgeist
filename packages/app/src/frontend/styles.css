@@ -572,7 +572,7 @@ p code, li code { overflow-wrap: anywhere; }
   .duel-peek.is-bad strong { color: var(--band-bad); } .duel-peek.is-ok strong { color: var(--band-ok); } .duel-peek.is-warn strong { color: var(--band-warn); }
   .seg-long { display: none; } .seg-short { display: inline; }
   .line9-n { display: block; font-size: var(--t-xs); font-weight: 600; color: var(--paper-muted); }
-  .line9 code { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; }
+  .line9 code { white-space: break-spaces; overflow-wrap: anywhere; font-size: 12.5px; }
   .line9 mark { background: var(--paper-bad-tint); color: var(--paper-bad); font-weight: 600; }
   .duel-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .seg { justify-content: center; }

@@ -8,7 +8,7 @@ import { computeRuleHash, evaluateProposal, runValidationGate } from "@spoolgeis
 import { DEMO_REPORTS, LAYOUT_SAMPLES } from "../demo/samples.js";
 import { makeReport, process, seedState } from "../state.js";
 import { checks, findings, marginNote, verdictSentence } from "../verification.js";
-import { groupCases } from "../gate-groups.js";
+import { groupCases, plainCaseLabel } from "../gate-groups.js";
 import { loosenOnePattern } from "../rule-edits.js";
 import { SAMPLE_JOBS, loadUserJobs, newJob } from "../jobs.js";
 import { changedLine, firstToShow, isStructural } from "../components/MutationMatrix.js";
@@ -143,6 +143,19 @@ describe("careless edit demonstration", () => {
     const v = runValidationGate({ rule, sampleLines: sample, ranAt: NOW });
     const ordered = groupCases(v).flatMap((g) => g.cases);
     expect(firstToShow(ordered, sample)).toMatch(/^LS-(?!line\d).+-appended$/);
+  });
+});
+
+describe("gate labels for readers", () => {
+  it("structural checks read in plain words; the engine's own label and verdict are untouched", () => {
+    const rule = state.records[0]!.rule;
+    const v = runValidationGate({ rule: loosenOnePattern(rule)!.rule, sampleLines: LAYOUT_SAMPLES.cbc.lines, ranAt: NOW });
+    const t = v.cases.find((c) => c.caseId === "LS-template")!;
+    expect(t.caseLabel).toMatch(/literal anchor/);
+    expect(t.passed).toBe(false);
+    expect(plainCaseLabel(t)).not.toMatch(/literal anchor|alternation/);
+    const other = v.cases.find((c) => c.caseId.endsWith("-appended"))!;
+    expect(plainCaseLabel(other)).toBe(other.caseLabel);
   });
 });
 

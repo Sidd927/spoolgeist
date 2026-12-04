@@ -79,13 +79,12 @@ function Hero() {
         <div className="ov-pitch">
           <h1 id="ov-h1">Read every line of a legacy printout, or refuse it.</h1>
           <p className="ov-lede">
-            For hospital lab systems that can only print. An AI drafts each layout&apos;s rule once and a named person approves it. After that, no AI reads a single printout.
+            Hospital lab printouts, read by rules that AI drafts once and a person approves.
           </p>
           <div className="row ov-ctas">
             <button className="btn btn-invert" onClick={() => startTour()}>Take the 3-minute guided demo</button>
             <a className="btn btn-on-dark" href={href("queue")}>Open the workspace</a>
           </div>
-          <p className="ov-fine">Synthetic data only. Not a medical device.</p>
         </div>
 
         <div className="ov-stage" aria-labelledby="duel-h">

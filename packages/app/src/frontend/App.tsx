@@ -3,7 +3,8 @@ import { Ctx, type AppCtx } from "./context.js";
 import { loadState, saveState, type AppState } from "./state.js";
 import { SAMPLE_JOBS, loadUserJobs, saveUserJobs, type Job } from "./jobs.js";
 import { href, useRoute } from "./router.js";
-import { IconInfo, IconMoon, IconSun, Mark } from "./components/icons.js";
+import { IconMoon, IconSun, Mark } from "./components/icons.js";
+import { DemoStrip } from "./components/DemoStrip.js";
 import { Desk } from "./views/Desk.js";
 import { Teach } from "./views/Teach.js";
 import { Layouts } from "./views/Layouts.js";
@@ -89,10 +90,7 @@ export function App() {
           {theme === "dark" ? <IconSun /> : <IconMoon />}<span className="tl">{theme === "dark" ? "Light" : "Dark"}</span>
         </button>
       </header>
-      <aside className="demo-strip" aria-label="About this demo">
-        <IconInfo />
-        <p><strong>Demo workspace.</strong> Synthetic printouts only. AI drafts are recorded real model responses, replayed with no live AI calls. Everything runs in your browser.</p>
-      </aside>
+      <DemoStrip />
       <main id="main" ref={mainRef} tabIndex={-1} style={{ outline: "none" }}>{view}</main>
       <Tour />
       {page !== "queue" && page !== "jobs" && (
