@@ -133,3 +133,61 @@ The dark "night shift" theme maps the same roles.
 - the comparison text called a silently dropped result "harmless";
 - the overview's run time was measured outside its cached computation;
 - on phones, the nav wrapped and the tampered words were off-screen.
+
+## 6. Third pass (4 Dec 2026): Impeccable critique and Hallmark audit
+
+**Sources:**
+- An Impeccable critique of the overview: 41 findings, scored 25/36.
+- A Hallmark audit of the same page: 11 more polish-level findings.
+
+Product truth for both is in [PRODUCT.md](../PRODUCT.md).
+
+**What changed:**
+- **Duel.**
+  - One sentence above both readers judges them against line 9.
+  - The search's success claim loses its check mark when it is wrong.
+  - Held reports list their values as held, never released.
+  - Missing results name themselves ("Refused: Hemoglobin is missing from the printout").
+  - Trailing spaces are described rather than quoted.
+  - The custom line is set in Plex Mono.
+  - One settled status line is announced instead of the whole duel.
+- **Gate.**
+  - Checks are counted apart from attacks.
+  - A rejected rule says so.
+  - The detail opens on a real attack and explains structural failures by the rule property that failed.
+  - Hovering only previews.
+  - The detail waits for the replay to finish.
+  - A re-run says which run it was.
+- **First visit.**
+  - The duel has a visible invitation and an input hint.
+  - The eyebrow and the numbered chapter circles are gone.
+  - The hero lede is shorter.
+  - The switch to the lipid printout is announced, and that printout can be shown.
+  - "Teach it a layout" opens the tour at that step.
+  - The tour folds to its chip on the overview.
+- **Phones.**
+  - A verdict summary sits under line 9.
+  - Toggle labels are short.
+  - The lifecycle is a single column.
+  - Rule rows stack.
+  - Gate cells are 30px, and the gate detail stays in view.
+  - The nav fits at 390px and fades at 360px.
+  - `overflow-x: clip` is set, with no `100vw` widths.
+- **System.**
+  - Every colour goes through a token. Band and paper tokens are fixed across themes.
+  - The gutter numbers are at least 4.7:1.
+  - Callouts, verdicts and gate details use a full border and a tint instead of a side stripe.
+  - Headings are balanced, at 40px for chapter heads.
+  - Measured figures are set in Plex Mono.
+  - Spacing is on the 4px scale, apart from the paper's own measurements (waived in the CSS stamp).
+  - The overview has one content width.
+  - Dark-mode bands are lighter than the page.
+  - Controls have active states.
+
+**Deferred until after judging:**
+These are Hallmark's structural findings. Only a chapter redesign can settle them.
+- Words per screen across the chapters (Hallmark 58).
+- Identical section gaps and rhythm (59, 9).
+- The same text-and-artifact composition three times in a row (32).
+- The hero running past the fold at 1440×900, because the duel sits inside it (44c).
+- The live hash-binding demonstration in chapter 4 (Impeccable F15).
