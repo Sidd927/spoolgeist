@@ -14,6 +14,7 @@ import { RuleSummary } from "../components/RuleSummary.js";
 import { Ghost, IconCheck, IconCross } from "../components/icons.js";
 import { fmtDate, shortHash } from "../components/status.js";
 import { startTour } from "./Tour.js";
+import { groupCases } from "../gate-groups.js";
 import { PUBLISHED_EVALUATION as EV } from "../eval/published.js";
 
 declare const performance: { now(): number };
@@ -53,6 +54,8 @@ function Hero() {
   const changed = line9 !== CBC_CLEAN[HGB];
   const skipped = naive.ignoredLines.filter((i) => (lines[i] ?? "").trim() !== "").length;
   const hgbNaive = naive.values.find((v) => v.name === "Hemoglobin");
+  // The search is wrong only when it reports a hemoglobin value that Spoolgeist would not release.
+  const naiveWrong = changed && !!hgbNaive && result.state !== "accepted";
 
   return (
     <section className="ov-hero" aria-labelledby="ov-h1">
@@ -102,11 +105,12 @@ function Hero() {
       </div>
 
       <div className="duel" aria-live="polite">
-        <div className={`duel-col is-naive${changed && hgbNaive ? " is-danger" : ""}`}>
+        <p className="duel-compare">{compareReaders(changed, !!hgbNaive, result.state, naive.values.length)}</p>
+        <div className={`duel-col is-naive${naiveWrong ? " is-danger" : ""}`}>
           <h3>A search-based extractor</h3>
           <p className="duel-sub">The same approved patterns, searched within each line, as most extractors do.</p>
           <p className={`duel-verdict ${hgbNaive ? "" : "is-bad"}`}>
-            {hgbNaive ? <><IconCheck />Reports success: {naive.values.length} values</> : <><IconCross />Finds no hemoglobin value</>}
+            {hgbNaive ? <>{naiveWrong ? null : <IconCheck />}Reports success: {naive.values.length} values</> : <><IconCross />Finds no hemoglobin value</>}
           </p>
           <ul className="duel-list">
             {naive.values.map((v) => <li key={v.name}><span>{v.name}</span><span className="val">{v.value} {v.unit}</span></li>)}
@@ -116,6 +120,8 @@ function Hero() {
               ? <>Hemoglobin is simply missing from its output, and nothing says why. {skipped} printed lines were passed over because no pattern matched them.</>
               : changed && line9.startsWith(CBC_CLEAN[HGB]!)
                 ? <>Line 9 now also says <code>{JSON.stringify(line9.slice(CBC_CLEAN[HGB]!.length).trim())}</code>. Nothing reports it. The other {skipped} printed lines were passed over because no pattern matched them.</>
+                : changed && !naiveWrong
+                ? <>Both read hemoglobin as <code>{hgbNaive.value} {hgbNaive.unit}</code>. The search also passed over {skipped} printed lines because no pattern matched them.</>
                 : changed
                   ? <>It read hemoglobin as <code>{hgbNaive.value} {hgbNaive.unit}</code> and reports success. {skipped} printed lines were passed over because no pattern matched them.</>
                   : <>{skipped} printed lines were passed over because no pattern matched them. On this printout that happens to be harmless.</>}
@@ -149,6 +155,15 @@ function Hero() {
       </div>
     </section>
   );
+}
+
+/** One sentence that judges both readers against what happened to line 9, so the columns' state colours are never read as the verdict. */
+export function compareReaders(changed: boolean, naiveReadHgb: boolean, state: string, naiveCount: number): string {
+  if (!changed) return state === "accepted" && naiveReadHgb ? `As printed, both readers return the same ${naiveCount} values.` : "The two readers disagree on this printout.";
+  if (state === "accepted") return naiveReadHgb ? "Both readers accept this version of line 9." : "Only Spoolgeist read hemoglobin from this line.";
+  if (state === "refusal") return naiveReadHgb ? "Only Spoolgeist noticed that line 9 changed." : "Neither released a hemoglobin value. Only Spoolgeist says why.";
+  if (state === "review") return naiveReadHgb ? "Only Spoolgeist stopped this report for a person to check." : "Spoolgeist stopped this report for a person to check.";
+  return "Spoolgeist no longer recognises this printout, so it reads nothing from it.";
 }
 
 function Chapter({ n, title, children, artifact, id }: { n: number; title: string; children: React.ReactNode; artifact: React.ReactNode; id: string }) {
@@ -207,6 +222,14 @@ function Proposal() {
   );
 }
 
+/** Gate groups that check the rule or the clean sample rather than attack the printout. */
+const NOT_ATTACKS = new Set(["structure", "clean"]);
+
+function listTitles(titles: string[]): string {
+  const q = titles.map((t) => `“${t}”`);
+  return q.length < 2 ? (q[0] ?? "") : `${q.slice(0, -1).join(", ")} and ${q[q.length - 1]}`;
+}
+
 function Gate() {
   const base = useMemo(() => parseRuleProposal(RECORDINGS.lipid.responseText).rule!, []);
   const [loose, setLoose] = useState(false);
@@ -222,12 +245,15 @@ function Gate() {
   const [ref, visible] = useSeenOnce<HTMLDivElement>();
   const { shown, replaying } = useReplay(result.cases.length, `ov-gate-${loose}-${run}`, { msPerStep: 28, ready: visible });
   const passed = result.cases.filter((c) => c.passed).length;
+  const groups = useMemo(() => groupCases(result), [result]);
+  const attacks = groups.filter((g) => !NOT_ATTACKS.has(g.id)).reduce((n, g) => n + g.cases.length, 0);
+  const failing = groups.filter((g) => g.passed < g.cases.length);
   return (
     <Chapter n={3} id="ch-gate" title="Then the gate tries to break it"
       artifact={
         <div className="panel" ref={ref}>
           <div className="panel-head">
-            <h3>{replaying ? "Showing each case…" : result.passed ? `${passed} of ${result.cases.length} attacks handled` : `Caught: ${result.cases.length - passed} of ${result.cases.length} failed`}</h3>
+            <h3>{replaying ? "Showing each case…" : result.passed ? `All ${result.cases.length} checks passed, including ${attacks} attacks` : `Rule rejected: ${result.cases.length - passed} of ${result.cases.length} checks failed`}</h3>
             <span className="small muted">ran in {ms.toFixed(1)} ms</span>
           </div>
           <div className="panel-pad"><MutationMatrix key={`${loose}-${run}`} result={result} sample={LIPID_ONBOARD} shown={shown} /></div>
@@ -240,7 +266,12 @@ function Gate() {
           {loose ? "Restore the AI's pattern" : "Loosen one pattern"}
         </button>
       </div>
-      {loose && change && <p className="callout is-bad small">The pattern <code>{change.before}</code> now also accepts anything after it. Select the red cell to see the attack that gets through.</p>}
+      {loose && change && (
+        <p className="callout is-bad small">
+          The pattern <code>{change.before}</code> now also accepts anything after it. The gate rejects the rule: it fails {listTitles(failing.map((g) => g.title))}.
+          {failing.some((g) => !NOT_ATTACKS.has(g.id)) && " The attack that gets through is selected below."}
+        </p>
+      )}
       <p className="small muted">This is the real gate, run in your browser on the recorded draft. The cells reveal in the order they ran.</p>
     </Chapter>
   );
@@ -257,7 +288,7 @@ function Payoff() {
         <p className="ov-lede">Approval needs a typed name and is bound to the rule&apos;s exact content: change one character and the approval is void. Every later printout of that layout is read deterministically, with every line accounted for.</p>
         <ol className="lifeline" aria-label="Rule lifecycle">
           <li><strong>AI drafts</strong><span>untrusted, cannot read</span></li>
-          <li><strong>Gate checks</strong><span>dozens of attacks</span></li>
+          <li><strong>Gate checks</strong><span>every attack refused or held</span></li>
           <li><strong>A person approves</strong><span>name bound to the hash</span></li>
           <li className="is-on"><strong>In use</strong><span>0 AI calls per printout</span></li>
         </ol>

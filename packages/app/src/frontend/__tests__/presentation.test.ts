@@ -11,6 +11,8 @@ import { checks, findings, marginNote, verdictSentence } from "../verification.j
 import { groupCases } from "../gate-groups.js";
 import { loosenOnePattern } from "../rule-edits.js";
 import { SAMPLE_JOBS, loadUserJobs, newJob } from "../jobs.js";
+import { changedLine, firstToShow, isStructural } from "../components/MutationMatrix.js";
+import { compareReaders } from "../views/Overview.js";
 
 const NOW = "2026-12-01T00:00:00.000Z";
 const state = seedState();
@@ -121,6 +123,35 @@ describe("careless edit demonstration", () => {
     expect(computeRuleHash(e.rule)).not.toBe(computeRuleHash(rule));
     const v = runValidationGate({ rule: e.rule, sampleLines: LAYOUT_SAMPLES.cbc.lines, ranAt: NOW });
     expect(v.passed).toBe(false);
+  });
+
+  it("the gate detail opens on the attack that gets through, not on the structural check", () => {
+    const rule = state.records[0]!.rule;
+    const sample = LAYOUT_SAMPLES.cbc.lines;
+    const v = runValidationGate({ rule: loosenOnePattern(rule)!.rule, sampleLines: sample, ranAt: NOW });
+    const ordered = groupCases(v).flatMap((g) => g.cases);
+    const c = ordered.find((x) => x.caseId === firstToShow(ordered, sample))!;
+    expect(c.passed).toBe(false);
+    expect(isStructural(c)).toBe(false);
+    expect(changedLine(sample, c)).not.toBeNull();
+    expect(ordered.some((x) => isStructural(x) && !x.passed)).toBe(true);
+  });
+
+  it("when every check passes, the detail opens on text appended to a result line", () => {
+    const rule = state.records[0]!.rule;
+    const sample = LAYOUT_SAMPLES.cbc.lines;
+    const v = runValidationGate({ rule, sampleLines: sample, ranAt: NOW });
+    const ordered = groupCases(v).flatMap((g) => g.cases);
+    expect(firstToShow(ordered, sample)).toMatch(/^LS-(?!line\d).+-appended$/);
+  });
+});
+
+describe("overview duel: one sentence judges both readers", () => {
+  it("credits Spoolgeist only when the readers disagree", () => {
+    expect(compareReaders(true, true, "refusal", 4)).toBe("Only Spoolgeist noticed that line 9 changed.");
+    expect(compareReaders(true, true, "accepted", 4)).toBe("Both readers accept this version of line 9.");
+    expect(compareReaders(false, true, "accepted", 4)).toBe("As printed, both readers return the same 4 values.");
+    expect(compareReaders(true, false, "refusal", 3)).toBe("Neither released a hemoglobin value. Only Spoolgeist says why.");
   });
 });
 

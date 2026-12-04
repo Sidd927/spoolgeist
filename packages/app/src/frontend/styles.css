@@ -404,7 +404,7 @@ dialog::backdrop { background: rgb(18 22 20 / 0.45); }
 }
 
 /* ===================== story-led additions (1 Dec, second pass) ===================== */
-:root { --band: #171c1a; --band-2: #212825; --band-text: #d9dfda; --band-muted: #a3ada6; --band-line: #34403a; }
+:root { --band: #171c1a; --band-2: #212825; --band-text: #d9dfda; --band-muted: #a3ada6; --band-line: #34403a; --band-ink: #f6f8f5; }
 .linklike { all: unset; color: var(--carbon); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .linklike:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .btn-invert { background: #fdfdf9; color: #1a211e; border-color: #fdfdf9; }
@@ -435,6 +435,7 @@ dialog::backdrop { background: rgb(18 22 20 / 0.45); }
 .duel-input input { background: #fdfdf9; color: #1a211e; border-color: #6d7a72; }
 
 .duel { max-width: 1320px; margin: 0 auto; padding: 0 var(--s5) var(--s6); display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
+.duel-compare { grid-column: 1 / -1; color: var(--band-ink); font-weight: 600; font-size: var(--t-lg); text-wrap: balance; }
 .duel-col { background: var(--band-2); border: 1px solid var(--band-line); border-top-width: 4px; padding: var(--s4) var(--s5); min-width: 0; }
 .duel-col h3 { color: #f6f8f5; font-size: var(--t-md); }
 .duel-col.is-naive.is-danger { border-top-color: #d79a2b; }

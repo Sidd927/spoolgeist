@@ -17,6 +17,25 @@ export function changedLine(sample: readonly string[], c: ValidationCase): { lin
   return null;
 }
 
+/** Checks on the rule's own patterns: they reuse the clean sample, so expected and observed states say nothing about why they failed. */
+export function isStructural(c: ValidationCase): boolean {
+  return c.caseId === "LS-template" || c.caseId === "LS-unexercised";
+}
+
+/**
+ * The case the detail opens on: the first failing attack that changes a line, so a reader sees what got through;
+ * when everything passes, text appended to a result line, the same attack as the overview's hero.
+ */
+export function firstToShow(ordered: readonly ValidationCase[], sample: readonly string[]): string {
+  const attack = (c: ValidationCase) => !isStructural(c) && changedLine(sample, c) !== null;
+  const pick = ordered.find((c) => !c.passed && attack(c))
+    ?? ordered.find((c) => !c.passed)
+    ?? ordered.find((c) => /^LS-.+-appended$/.test(c.caseId) && !/^LS-line\d+-appended$/.test(c.caseId))
+    ?? ordered.find(attack)
+    ?? ordered[0];
+  return pick?.caseId ?? "";
+}
+
 /**
  * Every gate case as one cell, grouped by kind of attack. `shown` stages the
  * display of results that already exist (see useReplay); cells beyond it are
@@ -25,7 +44,7 @@ export function changedLine(sample: readonly string[], c: ValidationCase): { lin
 export function MutationMatrix({ result, sample, shown }: { result: ValidationResult; sample: readonly string[]; shown: number }) {
   const groups = useMemo(() => groupCases(result), [result]);
   const ordered = groups.flatMap((g) => g.cases);
-  const [active, setActive] = useState<string>(() => ordered.find((c) => !c.passed)?.caseId ?? ordered[0]?.caseId ?? "");
+  const [active, setActive] = useState<string>(() => firstToShow(ordered, sample));
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const activeCase = ordered.find((c) => c.caseId === active);
   const diff = activeCase ? changedLine(sample, activeCase) : null;
@@ -69,12 +88,22 @@ export function MutationMatrix({ result, sample, shown }: { result: ValidationRe
       {activeCase && (
         <div className={`matrix-detail${activeCase.passed ? "" : " is-fail"}`} aria-live="polite">
           <p className="md-label">{activeCase.caseLabel}</p>
-          {diff ? (
-            <p className="md-line"><span className="md-ln">line {diff.line + 1} {diff.kind}</span><code>{diff.text || "(blank)"}</code></p>
+          {isStructural(activeCase) ? (
+            <>
+              <p className="md-line muted">Checked on the rule itself, before any printout is read.</p>
+              {!activeCase.passed && activeCase.failureDetail && <p className="md-line"><code>{activeCase.failureDetail}</code></p>}
+              <p className="md-out">{activeCase.passed ? "Passed." : "Failed, so the gate rejects this rule."}</p>
+            </>
           ) : (
-            <p className="md-line muted">{activeCase.caseId.startsWith("BL-0") && activeCase.caseId !== "BL-02" && activeCase.caseId !== "BL-03" ? "A whole printout or an engine property, not a single-line change." : "The clean sample, unchanged."}</p>
+            <>
+              {diff ? (
+                <p className="md-line"><span className="md-ln">line {diff.line + 1} {diff.kind}</span><code>{diff.text || "(blank)"}</code></p>
+              ) : (
+                <p className="md-line muted">{activeCase.caseId.startsWith("BL-0") && activeCase.caseId !== "BL-02" && activeCase.caseId !== "BL-03" ? "A whole printout or an engine property, not a single-line change." : "The clean sample, unchanged."}</p>
+              )}
+              <p className="md-out">Required <strong>{RESULT[activeCase.expectedState].word.toLowerCase()}</strong>, got <strong>{RESULT[activeCase.observedState].word.toLowerCase()}</strong>{activeCase.passed ? "." : ". The gate rejects this rule."}</p>
+            </>
           )}
-          <p className="md-out">Required <strong>{RESULT[activeCase.expectedState].word.toLowerCase()}</strong>, got <strong>{RESULT[activeCase.observedState].word.toLowerCase()}</strong>{activeCase.passed ? "." : ". The gate rejects this rule."}</p>
         </div>
       )}
     </div>

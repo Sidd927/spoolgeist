@@ -63,5 +63,11 @@ describe("overview: claims match what actually runs", () => {
     expect(html).toMatch(/Reports success: 4 values/);
     expect(html).toMatch(/Refused: 1 line not explained/);
     expect(html).toMatch(/Values released/);
+    expect(html).toMatch(/Only Spoolgeist noticed that line 9 changed\./);
+  });
+
+  it("counts gate checks honestly: structural and clean-sample checks are not called attacks", () => {
+    expect(html).not.toMatch(/attacks handled/);
+    expect(html).not.toMatch(/dozens of attacks/);
   });
 });
