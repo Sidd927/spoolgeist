@@ -12,7 +12,10 @@
  * A status left at RUNNING (Claude Code, 3 Dec 2026) means the check started
  * but recorded no result: it is still running, or it was killed (for a Kiro
  * hook, typically by the hook timeout). Either way it is reported, never
- * counted as passed.
+ * counted as passed. A status file that cannot be read (Claude Code, 4 Dec 2026)
+ * is reported too: its check's result is unknown, so it is not counted as passed.
+ * The runner's temporary files (`*.tmp`, left by a run killed mid-write) are not
+ * status files and are skipped.
  */
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -27,15 +30,21 @@ if (!existsSync(stateDir)) process.exit(0);
 const failed = [];
 const passed = [];
 const running = [];
+const unreadable = [];
 for (const f of readdirSync(stateDir).filter((f) => f.endsWith(".json"))) {
+  let s;
   try {
-    const s = JSON.parse(readFileSync(path.join(stateDir, f), "utf8"));
-    if (typeof s.check !== "string") continue;
-    if (s.summary === "RUNNING") running.push(s);
-    else (s.passed === true ? passed : failed).push(s);
+    s = JSON.parse(readFileSync(path.join(stateDir, f), "utf8"));
   } catch {
-    /* unreadable status file: ignore */
+    unreadable.push(f);
+    continue;
   }
+  if (s === null || typeof s !== "object" || typeof s.check !== "string") {
+    unreadable.push(f);
+    continue;
+  }
+  if (s.summary === "RUNNING") running.push(s);
+  else (s.passed === true ? passed : failed).push(s);
 }
 if (passed.length) console.log(`Hooks: ${passed.length} check(s) passed (${passed.map((s) => s.check).join(", ")}).`);
 for (const s of running) {
@@ -47,6 +56,10 @@ for (const s of running) {
     console.log(`  command: ${s.command}`);
     console.log("  It was killed or crashed before finishing (for a Kiro hook, usually the hook timeout). Treat it as NOT passed and re-run it.");
   }
+}
+for (const f of unreadable) {
+  console.log(`\n⚠ HOOK STATUS UNREADABLE: ${f}`);
+  console.log("  The status file could not be read, so that check's result is unknown. Treat it as NOT passed and re-run it.");
 }
 for (const s of failed) {
   console.log(`\n⚠ HOOK CHECK ${s.summary === "INTERRUPTED" ? "INTERRUPTED" : "FAILED"}: ${s.check} (exit ${s.exitCode ?? s.signal ?? "?"}, ran ${s.ranAt})`);

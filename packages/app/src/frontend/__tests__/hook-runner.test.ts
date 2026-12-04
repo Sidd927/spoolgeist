@@ -266,3 +266,108 @@ describe("evidence --kiro: Kiro's own session records (fixture store)", () => {
     expect(r.stdout).not.toContain("sess_fixture-1");
   });
 });
+
+/*
+ * Termination at any moment (Claude Code, 4 Dec 2026). The Node 22 CI run of PR #1 found a status left at RUNNING
+ * after a process-group SIGTERM: the runner installed its signal handlers only after spawning the check, so a signal
+ * that arrived right after RUNNING was written met Node's default action (immediate exit, nothing recorded). These
+ * tests send the signal the moment RUNNING first appears, which reproduced that 50 times out of 50 before the fix.
+ */
+describe("runner: termination at any moment is recorded, never mistaken for a pass", () => {
+  const PAYLOAD = JSON.stringify({ ...KIRO_BASE, hook_event_name: "PostFileSave" });
+  /** The runner as its own process-group leader (as Kiro starts a hook), with the hook context on stdin. */
+  function startRunner(st: string, name: string, cmd: string[], env: Record<string, string> = {}) {
+    const p = spawn(process.execPath, [RUNNER, name, ...cmd], { cwd: ROOT, detached: true, stdio: ["pipe", "ignore", "ignore"], env: { ...process.env, SPOOLGEIST_HOOK_STATE_DIR: st, ...env } });
+    p.stdin!.end(PAYLOAD);
+    const exit = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((r) => p.on("close", (code, signal) => r({ code, signal })));
+    return { p, exit };
+  }
+  /** Polls as fast as the event loop allows. Every read of an existing status file must parse (writes are atomic). */
+  async function untilSummary(st: string, name: string, summary: string, ms = 8000) {
+    const file = join(st, `${name}.json`);
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      let raw: string | null = null;
+      try { raw = readFileSync(file, "utf8"); } catch { /* not written yet */ }
+      if (raw !== null && JSON.parse(raw).summary === summary) return;
+      await new Promise((r) => setImmediate(r));
+    }
+    throw new Error(`no ${summary} status for ${name} within ${ms} ms`);
+  }
+  const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  const HANG = ["node", "-e", "setTimeout(() => {}, 30000)"];
+
+  it.each([["SIGTERM", 143], ["SIGINT", 130]] as const)("%s to the whole group the moment RUNNING appears: INTERRUPTED with that signal (5 runs)", async (sig, code) => {
+    for (let i = 0; i < 5; i++) {
+      const st = mkdtempSync(join(tmpdir(), "hook-"));
+      const { p, exit } = startRunner(st, "hung", HANG);
+      await untilSummary(st, "hung", "RUNNING");
+      process.kill(-p.pid!, sig);
+      expect((await exit).code).toBe(code);
+      expect(status(st, "hung")).toMatchObject({ passed: false, summary: "INTERRUPTED", signal: sig, exitCode: null, via: "hook-stdin" });
+      expect(readdirSync(st)).toEqual(["hung.json"]); // no temporary file left behind
+      const rep = run(REPORT, [], st).stdout;
+      expect(rep).toContain("HOOK CHECK INTERRUPTED: hung");
+      expect(rep).not.toMatch(/check\(s\) passed/);
+    }
+  }, 30000);
+
+  it("SIGTERM to the runner alone: it stops the check it started, records INTERRUPTED and exits 143", async () => {
+    const st = mkdtempSync(join(tmpdir(), "hook-"));
+    const pidFile = join(st, "child.pid");
+    const { p, exit } = startRunner(st, "fwd", ["node", "-e", "require('fs').writeFileSync(process.env.PID_FILE, String(process.pid)); setTimeout(() => {}, 30000)"], { PID_FILE: pidFile });
+    await untilSummary(st, "fwd", "RUNNING");
+    let childPid = 0;
+    for (let i = 0; i < 200 && !childPid; i++) { try { childPid = Number(readFileSync(pidFile, "utf8")); } catch { await new Promise((r) => setTimeout(r, 25)); } }
+    expect(childPid).toBeGreaterThan(0);
+    p.kill("SIGTERM"); // the runner only, not its group
+    expect((await exit).code).toBe(143);
+    expect(status(st, "fwd")).toMatchObject({ passed: false, summary: "INTERRUPTED", signal: "SIGTERM" });
+    for (let i = 0; i < 100 && alive(childPid); i++) await new Promise((r) => setTimeout(r, 25));
+    expect(alive(childPid)).toBe(false);
+  }, 15000);
+
+  it("a check ended by a signal (the runner untouched) is INTERRUPTED with that signal, not passed and not an exit code", async () => {
+    const st = mkdtempSync(join(tmpdir(), "hook-"));
+    const { exit } = startRunner(st, "killed-child", ["node", "-e", "process.kill(process.pid, 'SIGKILL')"]);
+    expect((await exit).code).toBe(137);
+    expect(status(st, "killed-child")).toMatchObject({ passed: false, summary: "INTERRUPTED", signal: "SIGKILL", exitCode: null });
+  }, 15000);
+
+  it("ordinary exits are unchanged: 0 is passed, non-zero is FAILED with its exit code", async () => {
+    const st = mkdtempSync(join(tmpdir(), "hook-"));
+    expect((await startRunner(st, "ok", ["node", "-e", "0"]).exit).code).toBe(0);
+    expect((await startRunner(st, "bad", ["node", "-e", "process.exit(3)"]).exit).code).toBe(3);
+    expect(status(st, "ok")).toMatchObject({ passed: true, summary: "passed", exitCode: 0 });
+    expect(status(st, "bad")).toMatchObject({ passed: false, summary: "FAILED", exitCode: 3 });
+    expect(status(st, "bad").signal).toBeUndefined();
+  }, 15000);
+
+  it("killed outright (SIGKILL, no chance to record): the earlier PASS is already replaced by RUNNING, which is never counted as passed", async () => {
+    const st = mkdtempSync(join(tmpdir(), "hook-"));
+    expect((await startRunner(st, "core", ["node", "-e", "0"]).exit).code).toBe(0);
+    expect(status(st, "core").summary).toBe("passed");
+    const { p, exit } = startRunner(st, "core", HANG);
+    await untilSummary(st, "core", "RUNNING");
+    process.kill(-p.pid!, "SIGKILL");
+    await exit;
+    expect(status(st, "core")).toMatchObject({ summary: "RUNNING", passed: false });
+    const rep = run(REPORT, [], st).stdout;
+    expect(rep).toContain("still running: core");
+    expect(rep).not.toMatch(/check\(s\) passed/);
+  }, 15000);
+
+  it("an interrupted write: a leftover temporary file is not a status, and an unreadable status is reported, never counted as passed", () => {
+    const st = mkdtempSync(join(tmpdir(), "hook-"));
+    writeFileSync(join(st, "ok.json"), JSON.stringify({ check: "ok", ranAt: "2026-12-04T00:00:00.000Z", summary: "passed", passed: true, command: "x" }));
+    writeFileSync(join(st, "core.json.4242.tmp"), '{"check":"core","passed":tr');
+    writeFileSync(join(st, "core.json"), '{"check":"core","summary":"pass');
+    writeFileSync(join(st, "odd.json"), "null");
+    const rep = run(REPORT, [], st);
+    expect(rep.status).toBe(0);
+    expect(rep.stdout).toContain("1 check(s) passed (ok)");
+    expect(rep.stdout).toContain("HOOK STATUS UNREADABLE: core.json");
+    expect(rep.stdout).toContain("HOOK STATUS UNREADABLE: odd.json");
+    expect(rep.stdout).not.toContain("tmp");
+  });
+});

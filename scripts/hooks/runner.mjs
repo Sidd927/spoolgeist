@@ -26,6 +26,13 @@
  * SIGTERM/SIGINT/SIGHUP it records INTERRUPTED before exiting. A run that was
  * killed outright (SIGKILL) is left as RUNNING, which the reporter treats as
  * incomplete, never as passed.
+ * (Claude Code, 4 Dec 2026, after a CI failure.) The signal handlers are installed
+ * FIRST, before the stdin read and before RUNNING is written. They used to be
+ * installed after the child was spawned, so a SIGTERM that arrived between the
+ * RUNNING write and the spawn returning hit Node's default action: the runner died
+ * at once and the status stayed RUNNING. A child that is itself ended by a signal
+ * (in a process-group kill it can be reaped before the runner's own handler runs)
+ * is also recorded as INTERRUPTED, with that signal, rather than as FAILED.
  *
  * State dir: .kiro/hooks/state (gitignored), or $SPOOLGEIST_HOOK_STATE_DIR (tests).
  * Writing it cannot re-trigger a hook: Kiro fires PostFileSave only for files its
@@ -33,6 +40,7 @@
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { constants } from "node:os";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -126,26 +134,11 @@ async function main() {
     console.error("checkName must be 1-64 characters of [A-Za-z0-9._-]");
     process.exit(64);
   }
-  const provenance = summarizeHookContext(await readStdin());
-  const base = {
-    check: name,
-    ranAt: new Date().toISOString(),
-    via: provenance.via,
-    hookContext: provenance.hookContext,
-    command: [command, ...args].join(" "),
-  };
-  // Written BEFORE the command starts: a run that is killed still leaves evidence that it began.
-  writeStatus(name, { ...base, finishedAt: null, passed: false, exitCode: null, summary: "RUNNING", tail: "" });
-
+  // What is known so far; the provenance fields are filled in once stdin has been read.
+  const base = { check: name, ranAt: new Date().toISOString(), via: "unknown", hookContext: null, command: [command, ...args].join(" ") };
   let output = "";
   let settled = false;
-  const child = spawn(command, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
-  const collect = (chunk) => {
-    output += chunk;
-    if (output.length > OUTPUT_KEEP_CHARS) output = output.slice(-OUTPUT_KEEP_CHARS);
-  };
-  child.stdout.setEncoding("utf8").on("data", collect);
-  child.stderr.setEncoding("utf8").on("data", collect);
+  let child = null;
 
   const finish = (status, exitWith) => {
     if (settled) return;
@@ -156,30 +149,54 @@ async function main() {
     process.exit(exitWith);
   };
 
-  for (const [sig, num] of [["SIGTERM", 15], ["SIGINT", 2], ["SIGHUP", 1]]) {
+  // Installed before anything else can take time, so no window remains in which a termination signal gets Node's
+  // default action (immediate death, nothing recorded). JS handlers run between ticks, never inside a status write.
+  for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) {
     process.on(sig, () => {
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        /* already gone */
+      if (child) {
+        try {
+          child.kill("SIGTERM");
+        } catch {
+          /* already gone */
+        }
       }
+      const when = child ? "the check did not finish" : "before the check started";
       finish(
-        { passed: false, exitCode: null, signal: sig, summary: "INTERRUPTED", tail: tailOf(output + `\n[runner] received ${sig}; the check did not finish (for a Kiro hook, usually its timeout)`) },
-        128 + num,
+        { passed: false, exitCode: null, signal: sig, summary: "INTERRUPTED", tail: tailOf(output + `\n[runner] received ${sig}; ${when} (for a Kiro hook, usually its timeout)`) },
+        128 + constants.signals[sig],
       );
     });
   }
+
+  const provenance = summarizeHookContext(await readStdin());
+  base.via = provenance.via;
+  base.hookContext = provenance.hookContext;
+  // Written BEFORE the command starts: a run that is killed still leaves evidence that it began.
+  writeStatus(name, { ...base, finishedAt: null, passed: false, exitCode: null, summary: "RUNNING", tail: "" });
+
+  child = spawn(command, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+  const collect = (chunk) => {
+    output += chunk;
+    if (output.length > OUTPUT_KEEP_CHARS) output = output.slice(-OUTPUT_KEEP_CHARS);
+  };
+  child.stdout.setEncoding("utf8").on("data", collect);
+  child.stderr.setEncoding("utf8").on("data", collect);
 
   child.on("error", (e) => {
     finish({ passed: false, exitCode: -1, summary: "FAILED", tail: tailOf(output + `\n[runner] could not start ${command}: ${e.message}`) }, 1);
   });
   child.on("close", (code, signal) => {
+    if (signal) {
+      // Ended by a signal (a group kill, or someone killed the check): it did not finish. Never "passed".
+      finish(
+        { passed: false, exitCode: null, signal, summary: "INTERRUPTED", tail: tailOf(output + `\n[runner] the check was ended by ${signal}; it did not finish`) },
+        128 + (constants.signals[signal] ?? 0),
+      );
+      return;
+    }
     const exitCode = typeof code === "number" ? code : -1;
     const passed = exitCode === 0;
-    finish(
-      { passed, exitCode, ...(signal ? { signal } : {}), summary: passed ? "passed" : "FAILED", tail: tailOf(output) },
-      passed ? 0 : exitCode > 0 ? exitCode : 1,
-    );
+    finish({ passed, exitCode, summary: passed ? "passed" : "FAILED", tail: tailOf(output) }, passed ? 0 : exitCode > 0 ? exitCode : 1);
   });
 }
 
