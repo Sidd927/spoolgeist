@@ -73,7 +73,7 @@ export function FieldDeclarationsEditor({ rule, lines, value, onChange, name, on
       <p className="small muted">Every value below is fixed to what this printout shows unless you choose a type. A fixed value that differs on a later printout refuses that printout. Keep each type as narrow as the real variation: a code has the printed width, words and ranges start at the printed value and widen only by what you type.</p>
       {candidates.length > 0 && (
         <div className="stack" role="group" aria-label="Items the AI proposed as optional">
-          <p><strong>The AI's draft proposes {candidates.length === 1 ? "this item" : "these items"} as optional.</strong> Each stays <strong>required</strong> unless you tick it. A ticked item may be missing from a later printout; its absence is then reported as a note, never hidden.</p>
+          <p><strong>The AI’s draft proposes {candidates.length === 1 ? "this item" : "these items"} as optional.</strong> Each stays <strong>required</strong> unless you tick it. A ticked item may be missing from a later printout; its absence is then reported as a note, never hidden.</p>
           {candidates.map((c) => (
             <label key={c.key} className="row" style={{ gap: 8 }}>
               <input type="checkbox" aria-label={`optional ${c.key}`} checked={!!optional[c.key]} onChange={(e) => onOptional?.({ ...optional, [c.key]: e.target.checked })} />

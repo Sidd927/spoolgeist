@@ -45,8 +45,11 @@ export function MutationMatrix({ result, sample, shown }: { result: ValidationRe
   const groups = useMemo(() => groupCases(result), [result]);
   const ordered = groups.flatMap((g) => g.cases);
   const [active, setActive] = useState<string>(() => firstToShow(ordered, sample));
+  // Hover previews a case without replacing the one the reader chose; leaving the grid restores the choice.
+  const [preview, setPreview] = useState<string | null>(null);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const activeCase = ordered.find((c) => c.caseId === active);
+  const activeCase = ordered.find((c) => c.caseId === (preview ?? active));
+  const done = shown >= ordered.length;
   const diff = activeCase ? changedLine(sample, activeCase) : null;
   let index = 0;
 
@@ -58,7 +61,7 @@ export function MutationMatrix({ result, sample, shown }: { result: ValidationRe
 
   return (
     <div className="matrix">
-      <div className="matrix-groups" role="grid" aria-label="Gate cases, grouped by kind of attack. Use arrow keys to move between cases.">
+      <div className="matrix-groups" onMouseLeave={() => setPreview(null)} role="grid" aria-label="Gate cases, grouped by kind of attack. Use arrow keys to move between cases.">
         {groups.map((g) => (
           <div key={g.id} className="mg" role="row">
             <span className="mg-title" role="rowheader">{g.title}</span>
@@ -72,7 +75,7 @@ export function MutationMatrix({ result, sample, shown }: { result: ValidationRe
                     className={`cell is-${state}${active === c.caseId ? " is-active" : ""}`}
                     tabIndex={active === c.caseId ? 0 : -1}
                     aria-label={`${c.caseLabel}: ${visible ? (c.passed ? "handled as required" : "NOT handled as required") : "not shown yet"}`}
-                    onClick={() => setActive(c.caseId)} onMouseEnter={() => setActive(c.caseId)}
+                    onClick={() => { setActive(c.caseId); setPreview(null); }} onMouseEnter={() => setPreview(c.caseId)}
                     onKeyDown={(e) => {
                       if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(1); }
                       if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); move(-1); }
@@ -85,8 +88,11 @@ export function MutationMatrix({ result, sample, shown }: { result: ValidationRe
           </div>
         ))}
       </div>
-      {activeCase && (
-        <div className={`matrix-detail${activeCase.passed ? "" : " is-fail"}`} aria-live="polite">
+      {activeCase && !done && (
+        <div className="matrix-detail is-pending"><p className="md-line muted">Each case&apos;s result appears here once every case has been shown.</p></div>
+      )}
+      {activeCase && done && (
+        <div className={`matrix-detail${activeCase.passed ? "" : " is-fail"}`} aria-live={preview ? "off" : "polite"}>
           <p className="md-label">{activeCase.caseLabel}</p>
           {isStructural(activeCase) ? (
             <>

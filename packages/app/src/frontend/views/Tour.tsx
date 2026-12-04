@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { go, href } from "../router.js";
+import { go, href, useRoute } from "../router.js";
 import { useApp } from "../context.js";
 import { IconBack } from "../components/icons.js";
 
@@ -36,6 +36,9 @@ export function Tour() {
   const { state } = useApp();
   const [step, setStep] = useState<number | null>(readStep);
   const [collapsed, setCollapsed] = useState(false);
+  const page = useRoute().path[0] ?? "";
+  // On the overview the panel would cover the duel's verdict: fold it to its chip until the reader opens it.
+  useEffect(() => { if (page === "") setCollapsed(true); }, [page]);
   useEffect(() => {
     const on = () => { setStep(readStep()); setCollapsed(false); };
     window.addEventListener(EVENT, on);

@@ -14,15 +14,15 @@ export function RuleSummary({ rule }: { rule: ExtractionRule }) {
       <div>
         <p style={{ marginBottom: 8 }}>Reads {extracts.length} results, each from one complete line:</p>
         <div className="panel table-scroll">
-          <table>
+          <table className="rule-table">
             <thead><tr><th scope="col">Result</th><th scope="col">Unit must be</th><th scope="col">Plausible range</th><th scope="col">If missing</th></tr></thead>
             <tbody>
               {extracts.map((c) => c.kind === "extract" && (
                 <tr key={c.measurementId}>
-                  <td>{c.measurementName}</td>
-                  <td className="val" style={{ fontWeight: 400 }}>{c.expectedUnit ?? "not checked"}</td>
-                  <td className="val" style={{ fontWeight: 400 }}>{c.plausibleRange ? `${c.plausibleRange.min} to ${c.plausibleRange.max}` : "not checked"}</td>
-                  <td>{c.required === false ? "allowed" : "refuse"}</td>
+                  <td data-label="Result">{c.measurementName}</td>
+                  <td data-label="Unit must be" className="val" style={{ fontWeight: 400 }}>{c.expectedUnit ?? "not checked"}</td>
+                  <td data-label="Plausible range" className="val" style={{ fontWeight: 400 }}>{c.plausibleRange ? `${c.plausibleRange.min} to ${c.plausibleRange.max}` : "not checked"}</td>
+                  <td data-label="If missing">{c.required === false ? "allowed" : "refuse"}</td>
                 </tr>
               ))}
             </tbody>
@@ -37,7 +37,8 @@ export function RuleSummary({ rule }: { rule: ExtractionRule }) {
         Any other line refuses the printout.
       </p>
       <details className="disclose">
-        <summary>Show the {rule.lineClassifications.length} line patterns (RE2, whole-line match)</summary>
+        <summary>Show the {rule.lineClassifications.length} line patterns</summary>
+        <p className="small muted" style={{ marginTop: 8 }}>Each pattern must match a whole line. Patterns run on RE2, a regular-expression engine that never backtracks, so matching time grows only with the length of the line.</p>
         <div className="panel table-scroll" style={{ marginTop: 8 }}>
           <table>
             <thead><tr><th scope="col">Line kind</th><th scope="col">Pattern</th></tr></thead>

@@ -15,6 +15,8 @@ interface Props {
   reveal?: number;
   /** Scroll the selected line into view when it changes (off on the overview, where selection is decorative). */
   follow?: boolean;
+  /** Characters added to a line after it was printed: marked in place from `from` to the end. */
+  added?: { line: number; from: number } | undefined;
 }
 
 function describe(r: ProcessingResult | undefined, i: number): string {
@@ -27,7 +29,7 @@ function describe(r: ProcessingResult | undefined, i: number): string {
 }
 
 /** The printout on continuous-form paper, with a proof-reading margin. */
-export function Printout({ lines, result: given, annotate = true, selected = null, onSelect, label, reveal = Infinity, follow = true }: Props) {
+export function Printout({ lines, result: given, annotate = true, selected = null, onSelect, label, reveal = Infinity, follow = true, added }: Props) {
   // An unrecognised layout is not suspicious content: show it as plain paper, without ghosts.
   const result = given?.state === "layout-mismatch" ? undefined : given;
   const breakdown = result?.lineAccountingSummary.lineBreakdown;
@@ -55,10 +57,12 @@ export function Printout({ lines, result: given, annotate = true, selected = nul
           if (isSel && sel && sel.provenance.startOffset >= 0) {
             const { startOffset: a, endOffset: b } = sel.provenance;
             body = <>{text.slice(0, a)}<mark>{text.slice(a, b)}</mark>{text.slice(b)}</>;
+          } else if (added && added.line === i && added.from < text.length) {
+            body = <>{text.slice(0, added.from)}<mark className="added">{text.slice(added.from)}</mark></>;
           }
           const desc = describe(result, i);
           return (
-            <li key={i} ref={isSel ? selRef : undefined} id={`line-${i + 1}`}
+            <li key={i} ref={isSel ? selRef : undefined} id={follow ? `line-${i + 1}` : undefined}
               className={`pl ${cls}${i === reveal ? " scan" : ""}${isSel ? " selected" : ""}${selectable ? " selectable" : ""}${review ? " is-review" : ""}`}
               onClick={selectable ? () => onSelect(i) : undefined}>
               <span className="sr-only">{`Line ${i + 1}${desc ? ", " + desc : ""}: ${text.trim() || "blank"}`}</span>
@@ -76,7 +80,7 @@ export function Printout({ lines, result: given, annotate = true, selected = nul
           return (
             <li key={"absent" + k} className="pl absent unexplained">
               <span className="sr-only">{`Missing: ${name} was not found on any fully explained line`}</span>
-              <span className="n" aria-hidden="true">–</span>
+              <span className="n is-absent" aria-hidden="true" />
               <span className="m" aria-hidden="true"><Ghost /></span>
               <span className="t" aria-hidden="true">no explained line for {name}</span>
               <span className="note is-problem" aria-hidden="true">Required result not verified</span>
@@ -91,8 +95,8 @@ export function Printout({ lines, result: given, annotate = true, selected = nul
 export function Legend() {
   return (
     <div className="legend" aria-label="Margin key">
-      <span><i style={{ background: "#1d6b45" }} />Read as a result</span>
-      <span><i style={{ background: "#c3c8c0" }} />Approved fixed text</span>
+      <span><i className="is-read" />Read as a result</span>
+      <span><i className="is-fixed" />Approved fixed text</span>
       <span><Ghost />Not explained: blocks acceptance</span>
     </div>
   );
